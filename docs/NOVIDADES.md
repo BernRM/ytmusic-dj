@@ -1,5 +1,10 @@
 # Novidades
 
+## 1.1
+
+- **Tela inicial mais viva:** passe o mouse num disco e ele salta para a frente, com o vinil espiando da capa
+- As prateleiras de baixo também reagem ao mouse, e os vinis delas não aparecem mais cortados
+
 ## 1.0
 
 Primeira versão aberta para todo mundo.

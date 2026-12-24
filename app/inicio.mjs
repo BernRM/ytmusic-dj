@@ -54,14 +54,30 @@ export function inicio() {
     @keyframes casa-pilha{from{transform:translateX(calc(var(--i)*-94%)) rotate(calc(var(--i)*4deg - 9deg)) scale(.9)}}
     @keyframes casa-caixa{from{transform:perspective(900px) rotateY(-82deg);opacity:0}}
     @keyframes casa-lista{from{transform:perspective(700px) rotateX(-85deg);opacity:0}}
-    [data-forma=vinis] #items{padding-top:76px!important;margin-top:-40px}
+    /* folga em volta da prateleira, para nada ser cortado quando cresce */
+    [data-forma] ytmusic-carousel{overflow:visible!important}
+    [data-forma] #items{scrollbar-width:none!important;padding:14px!important;margin:-14px calc(var(--borda,100px) - 14px)!important}
+    [data-forma=vinis] #items{padding-top:86px!important;margin-top:-8px!important}
     [data-forma=vinis] #items>*{isolation:isolate;position:relative;background:none!important}
     [data-forma=vinis] #items>*::before{content:"";position:absolute;z-index:-1;left:calc(50% - 100px);top:8px;width:200px;height:200px;border-radius:50%;
       background:radial-gradient(circle,#111 0 2%,#f3efe6 2.5% 17%,#0000 17.5%),conic-gradient(#fff0 6%,#ffffff40 12%,#fff0 18% 56%,#ffffff33 62%,#fff0 68%),repeating-radial-gradient(circle,color-mix(in srgb,var(--selo,#777) 62%,#000) 0 1.5px,color-mix(in srgb,var(--selo,#777) 82%,#000) 1.5px 3px);
       animation:casa-sobe linear both;animation-timeline:--estante;animation-range:entry calc(45% + var(--i)*6%) entry calc(68% + var(--mais,28%) + var(--i)*5%)}
     @keyframes casa-sobe{from{transform:none}to{transform:translateY(-72px) rotate(200deg)}}
+    /* mouse em cima: usa scale e translate soltos, porque o transform já é da rolagem. A área do clique não se mexe, senão ficaria piscando */
+    .casa-capa img{transition:scale .35s cubic-bezier(.2,.9,.3,1.2),translate .35s cubic-bezier(.2,.9,.3,1.2),box-shadow .35s}
+    [data-forma] #items>*{transition:scale .3s cubic-bezier(.2,.9,.3,1.2)}
+    [data-forma=vinis] #items>*::before{transition:translate .4s cubic-bezier(.2,.9,.3,1.2)}
+    @media(hover:hover){
+      #casa-discos:not(.puxa) .casa-lugar:has(.casa-capa:hover){z-index:21!important}
+      #casa-discos:not(.puxa) .casa-capa:hover img{scale:1.08;translate:0 -6px;box-shadow:0 26px 54px #000c}
+      #casa-discos:not(.puxa) .casa-lugar:not(.meio) .casa-capa:hover i{translate:24% -6px}
+      #casa-discos:not(.puxa) .casa-lugar.meio .casa-capa:hover i{translate:52% 0}
+      [data-forma]:not([data-forma=lista]) #items>:hover{scale:1.05}
+      [data-forma=lista] #items>:hover{scale:1.02}
+      [data-forma=vinis] #items>:hover::before{translate:0 -10px}
+    }
     @media(max-width:1100px){#casa-topo{flex-direction:column;align-items:start;gap:16px}}
-    @media(prefers-reduced-motion:reduce){#casa-discos,.casa-lugar.meio .casa-capa i,[data-forma] #items>*,[data-forma=vinis] #items>*::before{animation:none!important}#casa-luz{transition:none}}`;
+    @media(prefers-reduced-motion:reduce){#casa-discos,.casa-lugar.meio .casa-capa i,[data-forma] #items>*,[data-forma=vinis] #items>*::before{animation:none!important}#casa-luz,.casa-capa img,.casa-capa i,[data-forma] #items>*,[data-forma=vinis] #items>*::before{transition:none!important}}`;
 
   // ----- cor de cada capa -----
   const cores = new Map();
@@ -166,8 +182,8 @@ export function inicio() {
     const nomes = (v) => v.map((x) => x.nome).sort().join("|");
     if (nomes(novos) !== nomes(itens)) { const onde = novos.findIndex((x) => x.nome === itens[atual]?.nome); montar(novos, onde < 0 ? undefined : onde); }
     const rolo = document.querySelector("ytmusic-app-layout"), chips = pag.querySelector("ytmusic-chip-cloud-renderer")?.getBoundingClientRect();
-    const borda = chips?.width ? Math.round(chips.left - casa.getBoundingClientRect().left) + "px" : "100px";  // a margem do YT Music muda com a janela
-    if (casa.style.getPropertyValue("--borda") !== borda) casa.style.setProperty("--borda", borda);
+    const borda = chips?.width ? chips.left - casa.getBoundingClientRect().left + "px" : "100px";  // a margem do YT Music muda com a janela
+    if (pag.style.getPropertyValue("--borda") !== borda) pag.style.setProperty("--borda", borda);
     let n = 0;
     for (const e of lista.children) {
       const primeiro = e.tagName === "YTMUSIC-CAROUSEL-SHELF-RENDERER" && e.querySelector("#items")?.firstElementChild;

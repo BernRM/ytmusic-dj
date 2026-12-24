@@ -179,6 +179,10 @@ flowchart LR
 
 Achou um erro ou teve uma ideia? [Abra um pedido](https://github.com/BernRM/ytmusic-dj/issues/new/choose). Se curtiu, a estrela lá em cima ajuda outras pessoas a acharem o projeto.
 
+## Licença
+
+[MIT](LICENSE): use, mude e repasse à vontade, só mantenha o crédito.
+
 <br>
 
 <sub>Projeto de fã, sem ligação com Google, YouTube, Spotify, Valve ou Last.fm. As capas e os nomes que aparecem nas imagens são dos seus donos, e os números são de exemplo.</sub>
