@@ -1,7 +1,8 @@
 """Teste do motor com um player de mentira: marcos, rádio e leitura ao mesmo tempo que escrita."""
 import datetime as dt, threading, time
-import momento, painel
+import estante, momento, painel, partida
 painel.motor.gosto.arq=None
+painel.motor.partida=partida.Partida()  # não mexe nos seus dados
 M=painel.motor
 class Pear:
     log=[]
@@ -39,4 +40,13 @@ def ler():
         try: M.momento.resumo(dt.datetime.now());M.momento.fatores(dt.datetime.now())
         except Exception as e: erros.append(repr(e))
 t=[threading.Thread(target=f) for f in (esc,ler,ler)];[x.start() for x in t];[x.join() for x in t];assert not erros, erros[0]
+# disco sobe de nível quando a música acaba
+M.estante=estante.Estante([[1,"The Clash","nova","Sandinista"]]*5);M.pulo_meu=False;z={}
+a={"videoId":"z1","title":"nova","artist":"The Clash","album":"Sandinista","songDuration":30,"isPaused":False}
+for _ in range(31): M.aprender(a,z)
+M.aprender({**a,"videoId":"z2","title":"outra"},z)
+assert M.marco["texto"]=="Sandinista ganhou vinil colorido na sua estante",M.marco
+M.pear.buscar=lambda a,t:"abc";d=M.ver_estante();assert d["discos"][0]["vezes"]==6
+M.cmd_disco(d["discos"][0]["id"]);assert M.st["dj"] and M.fala.startswith("Sandinista, direto")
+assert M.resumo()["partida"]=={"n":0,"texto":""}
 print("painel ok")

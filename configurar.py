@@ -60,7 +60,7 @@ def modelo(senha):
  "throttle" "0.1"
  "heartbeat" "15.0"
  "auth" {{ "token" "{senha}" }}
- "data" {{ "provider" "1" "map" "1" "round" "1" "player_id" "1" "player_state" "1" }}
+ "data" {{ "provider" "1" "map" "1" "round" "1" "player_id" "1" "player_state" "1" "player_match_stats" "1" }}
 }}
 '''
 

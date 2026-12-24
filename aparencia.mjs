@@ -4,7 +4,7 @@
 export function ajustes() {
   if (window.djAjustes || location.host !== "music.youtube.com") return;
   const velho = (k) => localStorage.getItem("dj-" + k);
-  const padrao = { fundo: "preto", cor: "capa", barra: "ritmo", vinil: true, estilo: "fosco", giro: 8, letra: true, troca: true, fim: 6, pulo: true, nivelar: true, eq: "natural", mini: false, inicio: true };
+  const padrao = { fundo: "preto", cor: "capa", barra: "ritmo", vinil: true, estilo: "fosco", giro: 8, letra: true, troca: true, fim: 6, pulo: true, nivelar: true, eq: "natural", mini: false, inicio: true, chiado: true, kit: true };
   let salvo = { vinil: velho("vinil") !== "0", letra: velho("letra") !== "0", estilo: velho("estilo") || "fosco" };
   try { salvo = JSON.parse(velho("ajustes")) || salvo; } catch { /* arquivo de ajustes ruim: volta ao padrão */ }
   const v = { ...padrao };
@@ -162,10 +162,11 @@ export function aparencia() {
         grupo("Estilo do vinil", "cartoes", 4, ...Object.entries(estilos).map(([k, [n, b]]) => { const t = el("span", { class: "toca" }); t.style.setProperty("--b", b); return opcao("estilo", k, "cartao", n, t, n); })),
         el("div", { class: "rot", style: "margin-top:14px" }, "Velocidade do giro"),
         grupo("Velocidade do giro", "seg", 3, opcao("giro", 14, "", "Devagar", "Devagar"), opcao("giro", 8, "", "Normal", "Normal"), opcao("giro", 1.8, "", "Real (33 rpm)", "Real (33 rpm)")),
-        chave("troca", "Animar a troca de disco")),
+        chave("troca", "Animar a troca de disco"), chave("chiado", "Chiado do vinil", "Estalinhos bem baixos e o som da agulha descendo.")),
       secao("Passagem entre músicas", el("div", { class: "rot" }, "Sobreposição no fim", valor), fim, mix, dicaFim, chave("pulo", "Suavizar também quando eu pulo")),
       secao("Som", grupo("Som", "seg", 4, ...Object.entries(SONS).map(([k, [n]]) => opcao("eq", k, "", n, n))), dicaSom,
         chave("nivelar", "Mesmo volume em todas", "Música baixa sobe, música estourada desce.")),
+      secao("Jogo", el("button", { class: "volta", onclick: () => window.djKit?.abrir() }, "Kit de MVP do CS2"), el("p", { class: "dica" }, "Escolha 10 segundos de uma música para tocar quando você for MVP.")),
       secao("Mini player", chave("mini", "Mostrar o mini player", "Janelinha por cima dos outros programas. Também tem um botão na barra de baixo.")),
       volta));
   document.body.append(painel);

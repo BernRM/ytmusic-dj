@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import { ajustes, aparencia } from "./aparencia.mjs";
 import { cartao } from "./cartao.mjs";
 import { inicio } from "./inicio.mjs";
+import { kit } from "./kit.mjs";
 import { prepararMini } from "./mini.mjs";
 
 const pasta = path.dirname(fileURLToPath(import.meta.url));
@@ -21,7 +22,7 @@ export default async function ({ window: janela }) {
   const rodar = async (f, ...a) => janela.webContents.mainFrame.executeJavaScript(`(${f})(${a.map((x) => JSON.stringify(x)).join()})`).catch((e) => console.error(`DJ (${f.name}):`, e));
   const cedo = () => { rodar(ajustes); rodar(mistura); };  // cedo, para já pegar o áudio da primeira música
   const colocar = async () => {
-    cedo(); rodar(ponte); rodar(vinil); rodar(aparencia); rodar(cartao); rodar(menu); rodar(inicio);
+    cedo(); rodar(ponte); rodar(vinil); rodar(aparencia); rodar(cartao); rodar(kit); rodar(menu); rodar(inicio);
     for (let i = 0; i < 60; i++) {
       const url = await readFile(marca, "utf8").catch(() => "");
       if (url) { rodar((u) => window.djMenu?.ligar(u), url + "&app=1"); return atender(url); }
@@ -32,6 +33,7 @@ export default async function ({ window: janela }) {
   let turno = 0;
   const atender = async (url) => {
     const eu = ++turno, { origin, searchParams } = new URL(url), h = { "X-Chave": searchParams.get("k") };
+    ouvirMvp(origin, h, () => eu === turno && !janela.isDestroyed());
     while (eu === turno && !janela.isDestroyed()) {
       const p = await rodar(() => window.djPonte?.proximo());
       if (!p) return;  // a página recarregou
@@ -41,6 +43,16 @@ export default async function ({ window: janela }) {
         else if (["radio", "parar"].includes(p.cmd) || (p.cmd === "clima" && p.arg === "agora")) r = (await fetch(origin + "/cmd", { method: "POST", headers: h, body: JSON.stringify({ cmd: p.cmd, arg: p.arg }), signal: AbortSignal.timeout(5000) })).ok;
       } catch (e) { console.error("DJ (ponte):", e.name); }
       rodar((id, x) => window.djPonte.responder(id, x), p.id, r);
+    }
+  };
+  // O motor segura a resposta até sair um MVP, então o aviso chega na hora e sem ficar perguntando.
+  const ouvirMvp = async (origin, h, vale) => {
+    for (let n = -1; vale();) {
+      try {
+        const r = await (await fetch(`${origin}/mvp?n=${n < 0 ? 1e9 : n}`, { headers: h, signal: AbortSignal.timeout(40000) })).json();
+        if (n >= 0 && r > n && vale()) rodar(() => { window.djKit?.tocar(); });
+        n = r;
+      } catch { await new Promise((ok) => setTimeout(ok, 3000)); }
     }
   };
   janela.webContents.on("dom-ready", cedo); cedo();
@@ -65,9 +77,9 @@ function ponte() {
 // Itens DJ e Aparência no menu lateral, e o botão do mini player. Roda dentro da página do YT Music.
 function menu() {
   if (window.djMenu || location.host !== "music.youtube.com") return;
-  const quadros = {};  // uma página por item: DJ e Retrospectiva
+  const quadros = {};  // uma página por item: DJ, Estante e Retrospectiva
   let quadro = null, aberto = "", url = "";
-  const endereco = (nome) => (nome === "retro" ? url.replace("/?", "/retro?") : url);
+  const endereco = (nome) => (nome === "dj" ? url : url.replace("/?", `/${nome}?`));
   const vestirQuadro = (q) => {  // manda as cores do tema para dentro
     const c = getComputedStyle(document.documentElement), p = (n, d) => c.getPropertyValue(n).trim() || d;
     if (url) q.contentWindow?.postMessage({ fundo: p("--dj-fundo", "#000"), base: p("--dj-base", "#121212"), alto: p("--dj-alto", "#1f1f1f"), cor: p("--dj-cor", "#1ed760") }, new URL(url).origin);
@@ -94,6 +106,7 @@ function menu() {
     .dj-quadro{position:fixed;border:0;background:var(--dj-fundo,#000);z-index:3;color-scheme:dark}`;
   document.head.append(estilo);
 
+  addEventListener("message", (e) => { if (url && e.origin === new URL(url).origin && e.data === "kit") window.djKit?.abrir(); });  // botão no painel do DJ
   const medir = () => {
     if (!aberto) return;
     const r = (s) => document.querySelector(s)?.getBoundingClientRect();
@@ -111,7 +124,7 @@ function menu() {
     quadro = quadros[v] || null;
     if (v && !quadro) {
       quadro = quadros[v] = document.createElement("iframe");
-      quadro.className = "dj-quadro"; quadro.title = v === "retro" ? "Retrospectiva" : "DJ"; if (url) quadro.src = endereco(v);
+      quadro.className = "dj-quadro"; quadro.title = { retro: "Retrospectiva", estante: "Estante" }[v] || "DJ"; if (url) quadro.src = endereco(v);
       const eu = quadro; eu.onload = () => vestirQuadro(eu);
       quadro.allow = "local-network-access; loopback-network";
       document.body.append(quadro);
@@ -150,7 +163,7 @@ function menu() {
     avisoTexto.textContent = texto; aviso.classList.toggle("marco", marco); aviso.classList.add("on");
     clearTimeout(some); some = setTimeout(() => aviso.classList.remove("on"), marco ? 9000 : 5000);
   };
-  let naRadio = false, buscando = false, marcoVisto = null;
+  let naRadio = false, buscando = false, marcoVisto = null, partidaVista = null;
   const pintarRadio = () => {
     const b = document.querySelector("#dj-radio"); if (!b) return;
     b.classList.toggle("on", naRadio || buscando); b.classList.toggle("busca", buscando); b.setAttribute("aria-pressed", naRadio);
@@ -161,6 +174,8 @@ function menu() {
     if (!buscando) naRadio = r.dj && r.clima === "radio";
     if (marcoVisto === null) marcoVisto = r.marco.n;  // recarregar a página não repete o aviso
     if (r.marco.n > marcoVisto) { marcoVisto = r.marco.n; avisar(r.marco.texto, true); }
+    partidaVista ??= r.partida.n;
+    if (r.partida.n > partidaVista && document.hasFocus()) { partidaVista = r.partida.n; avisar(r.partida.texto, true); }  // espera você sair do jogo para mostrar
     pintarRadio(); return r;
   };
   const botaoRadio = () => {
@@ -182,6 +197,7 @@ function menu() {
   };
   // o marco é conferido aos 20 s de música, então basta olhar um pouco depois
   let olhar = []; document.addEventListener("dj-capa", () => { olhar.forEach(clearTimeout); olhar = [3000, 24000, 40000].map((t) => setTimeout(conferir, t)); });
+  addEventListener("focus", () => setTimeout(conferir, 600));
   const marcar = () => { const b = document.querySelector("#dj-mini"); b?.classList.toggle("on", djAjustes.v.mini); b?.setAttribute("aria-pressed", djAjustes.v.mini); };
   addEventListener("dj-ajuste", marcar);
   // O YT Music redesenha o menu às vezes; recoloca os itens se eles sumirem.
@@ -190,6 +206,7 @@ function menu() {
       const itens = document.querySelector(sel + " ytmusic-guide-section-renderer #items");
       if (itens && !itens.querySelector(".dj-item")) itens.append(
         botao(mini, "DJ", "M4 10v4M8 6v12M12 9v6M16 4v16M20 10v4", "dj-abre", aberto === "dj", () => abrir(aberto === "dj" ? "" : "dj"), "dj"),
+        botao(mini, "Estante", "M4 4v16M8 4v16M12 4v16M15.5 5l4.5 14.6", "dj-abre", aberto === "estante", () => abrir(aberto === "estante" ? "" : "estante"), "estante"),
         botao(mini, mini ? "Retrô" : "Retrospectiva", "M4 20V11M9.3 20V4M14.6 20v-6M20 20V8", "dj-abre", aberto === "retro", () => abrir(aberto === "retro" ? "" : "retro"), "retro"),
         botao(mini, "Aparência", "M4 7h9M19 7h1M4 17h1M11 17h9M16 4.5v5M8 14.5v5", "ap-item", window.djAparencia?.aberta(), () => { abrir(""); window.djAparencia?.alternar(); }));
     }
@@ -239,6 +256,9 @@ function vinil() {
     #vn-brilho{transition:opacity .35s}#vn.troca #vn-brilho{opacity:0}
     @keyframes vn-sai{0%{translate:0 0;scale:1;filter:drop-shadow(0 0 0 #0000)}30%{translate:0 0;scale:1.07;filter:drop-shadow(0 18px 16px #000a);animation-timing-function:cubic-bezier(.5,0,.8,.4)}to{translate:-135% -6%;scale:1.07;filter:drop-shadow(0 18px 16px #000a)}}
     @keyframes vn-entra{0%{translate:135% -6%;scale:1.07;filter:drop-shadow(0 18px 16px #000a);animation-timing-function:cubic-bezier(.2,.6,.3,1)}70%{translate:0 0;scale:1.07;filter:drop-shadow(0 18px 16px #000a);animation-timing-function:ease-in}to{translate:0 0;scale:1;filter:drop-shadow(0 0 0 #0000)}}
+    [data-vn-mao=disco],[data-vn-mao=disco] *{cursor:grab!important}[data-vn-mao=braco],[data-vn-mao=braco] *{cursor:pointer!important}[data-vn-mao=segura],[data-vn-mao=segura] *{cursor:grabbing!important}
+    #vn.mao #vn-gira-braco{transition:none}
+    #vn-tempo{position:absolute;left:45%;top:50%;translate:-50% -50%;padding:6px 14px;border-radius:99px;background:#000c;color:#fff;font:650 16px "Segoe UI Variable Text","Segoe UI",sans-serif;font-variant-numeric:tabular-nums;opacity:0;transition:opacity .15s}#vn.mao #vn-tempo{opacity:1}
     @keyframes vn-gira{to{transform:rotate(1turn)}}
     #vn-botoes{position:absolute;right:12px;bottom:12px;z-index:3;display:flex;gap:8px;opacity:0;transition:opacity .15s}
     ytmusic-player:hover #vn-botoes,#vn-botoes:focus-within{opacity:1}
@@ -295,6 +315,8 @@ function vinil() {
   svg("path", { d: "M87.6 9V58", stroke: "#fff", "stroke-width": .35 }, braco);
   svg("rect", { x: 86, y: 57, width: 4, height: 9, rx: .8, fill: "#151515", stroke: "#777", "stroke-width": .35 }, braco);
   svg("circle", { cx: 88, cy: 16, r: 3.6, fill: "#c9c9c9", stroke: "#777", "stroke-width": .5 }, braco);
+
+  const relogioMao = el("div", "vn-tempo", mesa);
 
   const ESTILOS = { fosco: "Preto fosco", madeira: "Madeira", claro: "Branco", capa: "Cor da capa" };
   const A = window.djAjustes, estiloDe = () => (A.v.estilo in ESTILOS ? A.v.estilo : "fosco");
@@ -521,6 +543,9 @@ function vinil() {
     pintar();  // a agulha desce
   };
 
+  let mao = null, giroMao = 0, erguida = false, angulo = -8;  // mao: o que você está segurando
+  const virarBraco = (parte) => { braco.style.transform = `rotate(${angulo = parte === null ? -8 : 9.5 + 24 * Math.min(1, parte)}deg)`; };
+
   const pintarTela = (m, t, d, parado) => {
     const chave = chaveDe(m);
     if (titulo.textContent !== (m?.title || "")) { titulo.textContent = m?.title || ""; desde = Date.now(); }
@@ -567,10 +592,72 @@ function vinil() {
     vn.style.height = h + "px";
     mesa.style.width = Math.min(w, h) + "px";
     const t = mp()?.getCurrentTime?.() || 0, d = mp()?.getDuration?.() || 0;
-    vn.classList.toggle("parado", parado);
-    braco.style.transform = `rotate(${trocando || (parado && t < 1) ? -8 : 9.5 + 24 * (d ? Math.min(1, t / d) : 0)}deg)`;
+    if (!mao) {
+      vn.classList.toggle("parado", parado); if (!parado) erguida = false;
+      virarBraco(trocando || erguida || (parado && t < 1) ? null : d ? t / d : 0);
+    }
     if (aberta) pintarTela(m, t, d, parado);
   };
+  // ----- pegar o disco e a agulha com o mouse -----
+  const POR_VOLTA = 10;  // segundos que uma volta do disco anda na música
+  const horaDe = (t) => Math.floor(t / 60) + ":" + String(Math.floor(t % 60)).padStart(2, "0");
+  const anguloDisco = (e) => { const r = prato.getBoundingClientRect(); return Math.atan2(e.clientY - r.top - r.height / 2, e.clientX - r.left - r.width / 2); };
+  const anguloBraco = (e) => { const r = s.getBoundingClientRect(), u = 100 / r.width; return Math.atan2(88 - (e.clientX - r.left) * u, (e.clientY - r.top) * u - 16) * 180 / Math.PI; };
+  const emVolta = (a) => a - 2 * Math.PI * Math.round(a / (2 * Math.PI));
+  const comecar = (e, tipo) => {
+    const p = mp(), d = p?.getDuration?.() || 0;
+    if (e.button || trocando || mao || !d) return;
+    mao = { tipo, d, t: p.getCurrentTime(), x: e.clientX, y: e.clientY, mexeu: false, tocava: false, voltas: 0, ang: angulo, a: tipo === "disco" ? anguloDisco(e) : anguloBraco(e) };
+    if (tipo === "braco") e.stopPropagation();
+  };
+  // O YouTube tem uma camada transparente em cima da capa, então o que está debaixo do mouse é achado pela posição.
+  const oQueTem = (e) => {
+    if (vn.style.display === "none" || !vn.offsetWidth || !e.target.closest?.("ytmusic-player, #vt-disco") || e.target.closest("button, #vn-botoes, ytmusic-player-bar")) return "";
+    const r = s.getBoundingClientRect(), u = 100 / r.width, x = (e.clientX - r.left) * u - 88, y = (e.clientY - r.top) * u - 16;
+    const a = angulo * Math.PI / 180, lado = x * Math.cos(a) + y * Math.sin(a), longe = y * Math.cos(a) - x * Math.sin(a);  // no eixo do braço
+    if (Math.abs(lado) < 4.5 && longe > -13 && longe < 52) return "braco";
+    const p = prato.getBoundingClientRect();
+    return Math.hypot(e.clientX - p.left - p.width / 2, e.clientY - p.top - p.height / 2) < p.width / 2 ? "disco" : "";
+  };
+  let marcado = null;
+  const cursor = (e) => {
+    const qual = mao?.mexeu ? "segura" : mao?.tipo || oQueTem(e), onde = qual ? vn.closest("ytmusic-player, #vt") : null;
+    if (marcado && marcado !== onde) { marcado.removeAttribute("data-vn-mao"); marcado = null; }
+    if (onde && onde.getAttribute("data-vn-mao") !== qual) { onde.setAttribute("data-vn-mao", qual); marcado = onde; }
+  };
+  const mexer = (e) => {
+    const m = mao; if (!m) return;
+    if (!m.mexeu) {
+      if (Math.hypot(e.clientX - m.x, e.clientY - m.y) < 4) return;
+      m.mexeu = true; m.tocava = document.querySelector("video")?.paused === false; m.t = mp().getCurrentTime(); m.inicio = m.t; mp().pauseVideo(); vn.classList.add("mao", "parado");
+      if (m.tipo === "disco") { window.djSom?.pegar(m.t); let antes = 0, quando = performance.now(), vel = 0; const quadro = (agora) => { if (mao !== m) return; const dt = (agora - quando) / 1000; if (dt > 0) { vel += ((m.voltas - antes) / dt - vel) * .5; antes = m.voltas; quando = agora; window.djSom?.mover(vel); } requestAnimationFrame(quadro); }; requestAnimationFrame(quadro); }
+    }
+    if (m.tipo === "disco") {
+      const a = anguloDisco(e), da = emVolta(a - m.a); m.a = a; m.voltas += da / (2 * Math.PI); giroMao += da; disco.style.rotate = giroMao + "rad";
+      m.t = Math.max(0, Math.min(m.d - 1, m.inicio + m.voltas * POR_VOLTA)); relogioMao.textContent = horaDe(m.t); virarBraco(m.t / m.d);
+    } else {
+      const a = anguloBraco(e); m.ang = Math.max(-8, Math.min(33.5, m.ang + a - m.a)); m.a = a; m.fora = m.ang < 6; m.t = Math.max(0, Math.min(m.d - 1, (m.ang - 9.5) / 24 * m.d));
+      relogioMao.textContent = m.fora ? "Pausar" : horaDe(m.t); braco.style.transform = `rotate(${angulo = m.ang}deg)`;
+    }
+  };
+  const acabar = (e) => {
+    const m = mao, p = mp(); if (!m) return;
+    mao = null; vn.classList.remove("mao");
+    if (m.tipo === "disco") window.djSom?.soltar();
+    if (m.mexeu || m.tipo === "braco") { engolir = true; setTimeout(() => { engolir = false; }, 50); }  // o clique que vem junto com o soltar não é um clique
+    if (e.type === "pointerup" && m.tipo === "braco" && !m.mexeu) { const toca = document.querySelector("video")?.paused === false; erguida = toca; if (toca) p.pauseVideo(); else p.playVideo(); }
+    else if (m.mexeu) {
+      if (m.fora) erguida = true; else { p.seekTo(m.t, true); if (m.tocava || m.tipo === "braco") p.playVideo(); }
+    }
+    pintar();
+  };
+  let engolir = false;
+  addEventListener("pointerdown", (e) => { const tipo = oQueTem(e); if (tipo) comecar(e, tipo); }, true);
+  addEventListener("pointermove", (e) => { if (mao) { e.preventDefault(); mexer(e); } cursor(e); }, true);
+  for (const n of ["pointerup", "pointercancel", "blur"]) addEventListener(n, (e) => { if (mao && (n !== "blur" || e.target === window)) acabar(e); }, true);
+  for (const n of ["click", "dblclick"]) addEventListener(n, (e) => { if (engolir) { e.stopPropagation(); e.preventDefault(); } }, true);
+  addEventListener("dragstart", (e) => { if (mao) e.preventDefault(); }, true);
+
   // ----- mini player -----
   let enviado = "";
   const avisarMini = () => {
@@ -603,7 +690,7 @@ function mistura() {
   const juntar = (v) => { const r = new Uint8Array(v.reduce((n, x) => n + x.length, 0)); let i = 0; for (const x of v) { r.set(x, i); i += x.length; } return r; };
   const tipo = (u, i = 0) => String.fromCharCode(...u.subarray(i + 4, i + 8));
   const achar = (u, nome) => { for (let i = 0; i + 8 <= u.length; i++) if (u[i + 4] === nome.charCodeAt(0) && tipo(u, i) === nome) return new DataView(u.buffer, u.byteOffset + i + 8); };
-  // ponytail: só MP4/AAC, que é o que o app recebe hoje; em outro formato cai no fade comum
+  // ponytail: só MP4/AAC, que é o que pedimos ao YouTube; em outro formato cai no fade comum
   const guardar = (sb, b) => {
     const u = new Uint8Array(b.buffer ?? b, b.byteOffset ?? 0, b.byteLength), novo = ["ftyp", "styp", "sidx", "moof"].includes(tipo(u));
     let f = fluxos.get(sb);
@@ -621,18 +708,20 @@ function mistura() {
         if (!achar(caixa, "mp4a")) { f.ativo = false; r = new Uint8Array(); break; }
         const m = achar(caixa, "mdhd"), h = achar(caixa, "mvhd"), x = achar(caixa, "mehd"), v1 = m.getUint8(0) === 1;
         const total = x ? (x.getUint8(0) ? Number(x.getBigUint64(4)) : x.getUint32(4)) : h.getUint8(0) ? Number(h.getBigUint64(24)) : h.getUint32(16);
-        f.faixa = { inicio: juntar([f.ftyp, caixa]), escala: m.getUint32(v1 ? 20 : 12), dur: total / h.getUint32(h.getUint8(0) ? 20 : 12), partes: new Map() };
+        f.faixa = { inicio: juntar([f.ftyp, caixa]), escala: m.getUint32(v1 ? 20 : 12), dur: total / h.getUint32(h.getUint8(0) ? 20 : 12), partes: new Map(), ate: new Map() };
         faixas.push(f.faixa); if (faixas.length > 3) faixas.shift();
       } else if (t === "moof") f.moof = caixa;
       else if (t === "mdat" && f.moof && f.faixa) {
-        const d = achar(f.moof, "tfdt"), p = f.faixa.partes;
-        p.set((d.getUint8(0) ? Number(d.getBigUint64(4)) : d.getUint32(4)) / f.faixa.escala, juntar([f.moof, caixa]));
-        if (p.size > 24) p.delete(p.keys().next().value);
+        const d = achar(f.moof, "tfdt"), p = f.faixa.partes, ini = (d.getUint8(0) ? Number(d.getBigUint64(4)) : d.getUint32(4)) / f.faixa.escala;
+        p.set(ini, juntar([f.moof, caixa])); f.faixa.ate.set(ini, ini + (achar(f.moof, "trun")?.getUint32(4) || 0) * 1024 / f.faixa.escala);  // 1024 amostras por quadro de AAC
+        if (p.size > 60) p.delete(p.keys().next().value);  // uns 10 minutos de música, perto de 10 MB
         f.moof = null;
       }
     }
     f.resto = r.slice();
   };
+  // conta grátis e videoclipe costumam vir em Opus, que não dá para emendar: diz ao YouTube que só há AAC
+  for (const T of [window.MediaSource, window.ManagedMediaSource].filter(Boolean)) { const pode = T.isTypeSupported.bind(T); T.isTypeSupported = (t) => !/opus|vorbis/i.test(t) && pode(t); }
   const S = SourceBuffer.prototype, original = S.appendBuffer;
   S.appendBuffer = function (b) { try { guardar(this, b); } catch (e) { console.error("Mistura:", e); } return original.call(this, b); };
 
@@ -690,13 +779,126 @@ function mistura() {
     const eu = tocando = { g, src }; src.onended = () => { if (tocando === eu) tocando = null; };
     window.__mistura.vezes++;
   };
+  // ----- pedaço da música atual, do que o app já baixou; null se ainda falta algum pedaço -----
+  const trecho = async (de, dur) => {
+    const d = mp()?.getDuration?.() || 0, fx = ctx && faixas.findLast((x) => Math.abs(x.dur - d) < 1.5 && x.partes.size);
+    if (!fx) return null;
+    const fim = Math.min(de + dur, d - .1), ts = [...fx.partes.keys()].sort((a, b) => a - b), i = ts.findLastIndex((x) => x <= de + .02), usar = i < 0 ? [] : ts.slice(i).filter((x) => x < fim);
+    if (!usar.length || usar.some((x, k) => fx.ate.get(x) < (usar[k + 1] ?? fim) - .1)) return null;
+    const buf = await ctx.decodeAudioData(juntar([fx.inicio, ...usar.map((x) => fx.partes.get(x))]).buffer), hz = buf.sampleRate;
+    const a = Math.max(0, Math.round((de - usar[0] + .036) * hz)), n = Math.min(Math.round((fim - de) * hz), buf.length - a);
+    if (n < hz / 2) return null;
+    const saida = new AudioBuffer({ length: n, numberOfChannels: buf.numberOfChannels, sampleRate: hz });
+    for (let c = 0; c < buf.numberOfChannels; c++) saida.copyToChannel(buf.getChannelData(c).subarray(a, a + n), c);
+    return saida;
+  };
+  // ----- trecho por cima de tudo: pausa a música, toca e devolve de onde parou -----
+  let vin = null;
+  const vinheta = async (buf, ganho) => {
+    const v = document.querySelector("video"), p = mp();
+    if (vin || !ctx || !filtros || !v) return false;
+    if (ctx.state === "suspended") await ctx.resume();
+    const tocava = !v.paused, id = p.getVideoData().video_id, t0 = performance.now(), a = ctx.currentTime + (tocava ? .25 : .02), dur = buf.duration;
+    const src = ctx.createBufferSource(), env = ctx.createGain(), vol = ctx.createGain(), eu = vin = {}, alto = () => (v.muted ? 0 : v.volume * ganho);
+    src.buffer = buf; src.connect(env).connect(vol).connect(filtros[0]);
+    env.gain.setValueAtTime(0, a); env.gain.linearRampToValueAtTime(1, a + .06); env.gain.setValueAtTime(1, a + dur - 1.4); env.gain.linearRampToValueAtTime(0, a + dur - .05);
+    vol.gain.value = alto(); src.start(a); calar(.2);
+    if (tocava) { nivel.gain.cancelScheduledValues(0); nivel.gain.setTargetAtTime(0, ctx.currentTime, .07); setTimeout(() => { if (vin === eu) p.pauseVideo(); }, 300); }
+    for (let passou = 0; passou < dur * 1000 + 250; passou = performance.now() - t0) {
+      await new Promise((ok) => setTimeout(ok, 80));
+      vol.gain.setTargetAtTime(alto(), ctx.currentTime, .05);  // o volume sobe junto quando o round acaba
+      if (passou > 900 && !v.paused) break;  // você deu play no meio: a música manda
+    }
+    env.gain.cancelScheduledValues(0); env.gain.setTargetAtTime(0, ctx.currentTime, .04); src.stop(ctx.currentTime + .25);
+    vin = null; parado = 0; ajustarSom(true);
+    if (tocava && v.paused && p.getVideoData().video_id === id) p.playVideo();
+    return true;
+  };
+  // ----- scratch: toca o áudio em volta do ponto, para a frente ou ao contrário, na velocidade da mão -----
+  let risco = null;
+  const pegar = async (t) => {
+    const eu = risco = { dir: 0, pos: 0, quando: 0 }, de = Math.max(0, t - 6), b = await trecho(de, 12).catch(() => null);
+    if (!b || risco !== eu) return;
+    if (ctx.state === "suspended") ctx.resume();
+    const tras = new AudioBuffer({ length: b.length, numberOfChannels: b.numberOfChannels, sampleRate: b.sampleRate });
+    for (let c = 0; c < b.numberOfChannels; c++) tras.copyToChannel(Float32Array.from(b.getChannelData(c)).reverse(), c);
+    Object.assign(eu, { frente: b, tras, pos: t - de, quando: performance.now() });
+  };
+  const largar = (x) => { if (!x?.src) return; x.g.gain.cancelScheduledValues(0); x.g.gain.setTargetAtTime(0, ctx.currentTime, .006); x.src.stop(ctx.currentTime + .05); x.src = null; };
+  const mover = (voltas) => {  // voltas por segundo, com sinal; o disco de verdade leva 1,8 s por volta
+    const x = risco; if (!x?.frente) return;
+    const v = document.querySelector("video"), agora = performance.now(), L = x.frente.duration, vel = Math.min(4, Math.abs(voltas) * 1.8), dir = vel < .04 ? x.dir : Math.sign(voltas);
+    x.pos = (((x.pos + x.dir * (x.vel || 0) * (agora - x.quando) / 1000) % L) + L) % L; x.quando = agora; x.vel = vel;
+    if (dir && (dir !== x.dir || !x.src)) {
+      largar(x); x.dir = dir; x.src = ctx.createBufferSource(); x.g = ctx.createGain(); x.g.gain.value = 0;
+      x.src.buffer = dir > 0 ? x.frente : x.tras; x.src.loop = true; x.src.connect(x.g).connect(filtros[0]); x.src.start(0, dir > 0 ? x.pos : L - x.pos);
+    }
+    if (!x.src) return;
+    x.src.playbackRate.setTargetAtTime(Math.max(.02, vel), ctx.currentTime, .012);
+    x.g.gain.setTargetAtTime((v?.muted ? 0 : v?.volume ?? 0) * nivel.alvo * Math.min(1, vel * 1.6), ctx.currentTime, .012);
+  };
+  const soltar = () => { largar(risco); risco = null; parado = 0; };
+  // ----- chiado e agulha: feitos na hora, sem arquivo de som -----
+  let chio = null, somChio = null, somAgulha = null;
+  const estalos = (d, hz, porSegundo, forte) => {
+    for (let k = d.length / hz * porSegundo; k-- > 0;) {
+      const i = Math.floor(Math.random() * (d.length - hz * .01)), a = forte * (.15 + .85 * Math.random() ** 5) * (Math.random() < .5 ? -1 : 1), q = hz * (.0002 + .0009 * Math.random());
+      for (let j = 0; j < q * 7; j++) d[i + j] += a * Math.exp(-j / q) * Math.cos(j / q * 1.7);
+    }
+  };
+  const prepararChio = () => {
+    const hz = ctx.sampleRate; somChio = ctx.createBuffer(1, hz * 14, hz); somAgulha = ctx.createBuffer(1, hz * .7, hz);
+    const d = somChio.getChannelData(0), a = somAgulha.getChannelData(0); let b = 0;
+    for (let i = 0; i < d.length; i++) d[i] = (b += (Math.random() * 2 - 1 - b) * .35) * .009;
+    estalos(d, hz, 9, .11);
+    for (let i = 0; i < a.length; i++) { const t = i / hz; a[i] = .34 * Math.sin(2 * Math.PI * 58 * t) * Math.exp(-t * 16) + (Math.random() * 2 - 1) * .05 * Math.exp(-t * 7); }
+    estalos(a, hz, 40, .16);
+  };
+  const descerAgulha = (vol) => { const s = ctx.createBufferSource(), g = ctx.createGain(); g.gain.value = vol; s.buffer = somAgulha; s.connect(g).connect(ctx.destination); s.start(); };
+  const chiar = (liga, vol) => {
+    if (liga && !chio) { const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = somChio; s.loop = true; g.gain.value = 0; s.connect(g).connect(ctx.destination); s.start(0, Math.random() * 13); chio = { s, g }; }
+    if (!chio) return;
+    if (!liga) { chio.g.gain.setTargetAtTime(0, ctx.currentTime, .06); chio.s.stop(ctx.currentTime + .4); chio = null; }
+    else if (Math.abs((chio.vol ?? -1) - vol) > .002) { chio.vol = vol; chio.g.gain.setTargetAtTime(vol, ctx.currentTime, .1); }
+  };
+  const somDoVinil = (v) => {
+    if (!ctx) return;
+    const quer = A.v.chiado && A.v.vinil && !vin && !risco, vol = v.muted ? 0 : v.volume;
+    if (quer && !somChio) prepararChio();
+    if (quer && !v.paused && parado > 10) descerAgulha(vol);
+    chiar(quer && !v.paused, vol);
+  };
+  window.djSom = { trecho, vinheta, pegar, mover, soltar, nivel: () => nivel?.alvo ?? 1 };
+
+  // O YouTube prende a página por meio segundo ao carregar a próxima. O som roda à parte, então a cauda
+  // tem de sair no instante em que ele troca a mídia: esperar a página voltar deixava um buraco mudo.
+  let emendou = 0;
+  const emendar = () => { if (ultimo.tocando && pronto?.id === ultimo.id) { emendou = performance.now(); cauda(ultimo); } };
+  const M = HTMLMediaElement.prototype, fonteSrc = Object.getOwnPropertyDescriptor(M, "src"), carregar = M.load;
+  const trocouMidia = (v) => { try { if (!emendou && v === document.querySelector("video") && !v.paused && v.readyState > 1 && performance.now() - ultimo.quando < 400) emendar(); } catch (e) { console.error("Mistura:", e); } };
+  Object.defineProperty(M, "src", { ...fonteSrc, set(x) { trocouMidia(this); fonteSrc.set.call(this, x); } });
+  M.load = function () { trocouMidia(this); return carregar.call(this); };
+
+  // Ao pular, a cauda assume um instante antes do corte. Vale para o seu clique, para o DJ e para o fim da música.
+  let repasse = false;
+  addEventListener("click", (e) => {
+    const b = e.target.closest?.("ytmusic-player-bar .next-button");
+    if (!b || repasse || emendou || !nivel) return;
+    emendar(); if (!emendou) return;
+    e.stopImmediatePropagation(); e.preventDefault(); nivel.gain.setTargetAtTime(0, ctx.currentTime, .004);
+    setTimeout(() => { repasse = true; b.click(); repasse = false; }, 30);
+  }, true);
+
   const tick = () => {
     const p = mp(), v = document.querySelector("video"), id = p?.getVideoData?.()?.video_id;
     if (!v || !id) return;
-    if (id !== ultimo.id && ultimo.tocando && pronto?.id === ultimo.id) cauda(ultimo);
+    if (id !== ultimo.id && !emendou) emendar();  // o normal é já ter emendado, no começo do carregamento
+    else if (id === ultimo.id && emendou && performance.now() - emendou > 1500) { calar(.2); emendou = 0; ajustarSom(true); }  // recarregou a mesma música, ou não havia próxima
+    if (id !== ultimo.id) emendou = 0;
     const t = p.getCurrentTime(), d = p.getDuration();
     if (id !== ultimo.id) ajustarSom(true); else if (++voltas % 10 === 0) ajustarSom();  // acompanha o volume
     ultimo = { id, t, nivel: nivel?.alvo ?? 1, quando: performance.now(), vol: v.muted ? 0 : v.volume, tocando: !v.paused };
+    somDoVinil(v);
     parado = v.paused ? parado + 1 : 0;
     if (parado > 20) calar(.2);  // você pausou no meio da transição
     if (v.paused || !(d > 30)) return;
@@ -706,7 +908,7 @@ function mistura() {
       avancei = id; bar.querySelector(".next-button")?.click();
     }
   };
-  window.__mistura = { vezes: 0, faixas, estado: () => ({ nivel: nivel?.gain.value, eq: filtros?.map((f) => f.gain.value),  pronto: pronto && [pronto.id, pronto.ini, pronto.fim], ctx: ctx?.state, buf: pronto?.buf }) };
+  window.__mistura = { vezes: 0, faixas, estado: () => ({ nivel: nivel?.gain.value, eq: filtros?.map((f) => f.gain.value),  pronto: pronto && [pronto.id, pronto.ini, pronto.fim], ctx: ctx?.state, buf: pronto?.buf, chio: !!chio, vin: !!vin, risco, saida: filtros?.[2] }) };
   setInterval(tick, 40);
   document.addEventListener("emptied", tick, true);
 }

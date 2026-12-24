@@ -1,7 +1,7 @@
 """Painel do DJ: motor em segundo plano + página local aberta como janela de app."""
 import ctypes, datetime, hmac, json, os, pathlib, queue, secrets, subprocess, sys, threading, time, urllib.error, urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-import dj, jogos, momento, retro
+import dj, estante, jogos, momento, partida, retro
 
 PORTA = 26540
 PASTA = pathlib.Path(__file__).parent
@@ -37,6 +37,7 @@ class Motor(threading.Thread):
         self.vol, self.jogos, self.em_acao = None, jogos.Jogos(), False
         self.fm, self.retros, self.trava_retro = None, {}, threading.Lock()
         self.momento, self.radio, self.marco, self.resumido = None, None, {"n": 0, "texto": ""}, (0, {})
+        self.partida, self.estante = partida.Partida(DADOS / "sorte.json"), None
         self.gosto, self.mapa, self.pulo_meu = dj.Gosto(DADOS / "gosto.json"), {}, False
         self.st["gosto"] = self.gosto.resumo()
 
@@ -79,7 +80,9 @@ class Motor(threading.Thread):
             fm = self.fm = dj.LastFM()
             self.cur = dj.Curador(fm, gosto=self.gosto)
             try:
-                self.momento = self.cur.momento = momento.Momento(retro.historico(fm))
+                h = retro.historico(fm)
+                self.momento = self.cur.momento = momento.Momento(h)
+                self.estante = estante.Estante(h, DADOS / "capas.json")
             except RuntimeError:  # sem o histórico o DJ funciona igual, só não sabe a hora
                 pass
             self.st["mixes"] = [a for a, _ in fm.top_artistas("1month", 6)]
@@ -114,22 +117,26 @@ class Motor(threading.Thread):
                 if "ouviu" in ev and self.momento:
                     self.momento.ouviu(*s["faixa"], datetime.datetime.now())
                     self.resumido = 0, {}
+                if "ouviu" in ev and self.estante and all(s["faixa"]):
+                    self.avisar(self.estante.ouviu(*s["faixa"], s["disco"]))
                 self.st["gosto"] = self.gosto.resumo()
             self.pulo_meu = False
             a = m.get("artist") or ""
             if dj.norm(a) not in self.cur.conhecidos:
                 a = a.split(", ")[0].split(" e ")[0]
-            s.update(id=vid, ouvido=0, antes=None, depois=None, dur=m.get("songDuration") or 0,
+            s.update(id=vid, ouvido=0, antes=None, depois=None, dur=m.get("songDuration") or 0, disco=m.get("album") or "",
                      faixa=self.mapa.get(vid, (a, m.get("title") or "")))
         elif not m.get("isPaused"):
             s["ouvido"] += 1
             if s["ouvido"] == 20 and self.momento and all(s["faixa"]):
-                texto = self.momento.marco(*s["faixa"], datetime.date.today())
-                if texto:
-                    self.marco = {"n": self.marco["n"] + 1, "texto": texto}
+                self.avisar(self.momento.marco(*s["faixa"], datetime.date.today()))
             if s["ouvido"] == 2 or s["ouvido"] % 5 == 0:
                 s["depois"] = (self.pear.req("GET", "/api/v1/like-state") or {}).get("state")
                 s["antes"] = s["antes"] or s["depois"]
+
+    def avisar(self, texto):
+        if texto:
+            self.marco = {"n": self.marco["n"] + 1, "texto": texto}
 
     def pular(self):
         self.pulo_meu = True  # pulo do DJ não conta como desgosto seu
@@ -141,6 +148,9 @@ class Motor(threading.Thread):
                 m = self.pear.musica()
                 self.st["musica"] = {k: m.get(k) for k in
                                      ("title", "artist", "imageSrc", "videoId", "isPaused", "songDuration", "elapsedSeconds")}
+                if m.get("title") and not m.get("isPaused"):
+                    self.partida.ouvindo(m.get("artist") or "", retro.limpar(m.get("artist") or "", m["title"]))
+                self.st["sorte"] = self.partida.ranking()
                 self.aprender(m)
             except Exception:
                 self.st["musica"] = {}
@@ -190,7 +200,7 @@ class Motor(threading.Thread):
         if self.momento and time.time() - quando > 300:
             r = self.momento.resumo(datetime.datetime.now())
             self.resumido = time.time(), r
-        return {**r, "pronto": bool(self.cur), "marco": self.marco, **{k: self.st[k] for k in ("dj", "clima", "ocupado", "erro")}}
+        return {**r, "pronto": bool(self.cur), "marco": self.marco, "partida": self.partida.fim, **{k: self.st[k] for k in ("dj", "clima", "ocupado", "erro")}}
 
     def novo_bloco(self, tipo=None):
         if self.radio and self.bloco_radio(6):
@@ -296,6 +306,24 @@ class Motor(threading.Thread):
         self.st["dj"] = True
         self.pular()
 
+    def ver_estante(self):
+        if not self.estante:
+            raise RuntimeError(self.st["erro"] or "O DJ ainda está conectando. Tente de novo em alguns segundos.")
+        r = self.estante.dados()
+        if not r["buscando"] and any(not d["capa"] and d["id"] not in self.estante.semcapa for d in r["discos"]):
+            threading.Thread(target=self.estante.buscar_capas, args=(self.pear,), daemon=True).start()
+            r["buscando"] = True
+        return r
+
+    def cmd_disco(self, qual):
+        d = next((d for d in self.estante.discos() if d["id"] == qual), None) if self.estante else None
+        achadas = self.enfileirar([(d["artista"], t) for t, _ in d["faixas"][:12]]) if d else None
+        if not achadas:
+            raise RuntimeError("Não achei esse disco agora.")
+        self.anunciar("disco", f"{d['nome']}, direto da sua estante.", achadas)
+        self.st["dj"] = True
+        self.pular()
+
     def imediato(self, cmd, arg):
         """Comandos leves, sem esperar o motor."""
         rotas = {"play": "toggle-play", "next": "next", "prev": "previous", "like": "like"}
@@ -358,6 +386,17 @@ class Web(BaseHTTPRequestHandler):
             return self.responder(200, (PASTA / "painel.html").read_bytes(), "text/html")
         if rota == "/retro":
             return self.responder(200, (PASTA / "retro.html").read_bytes(), "text/html")
+        if rota == "/estante":
+            return self.responder(200, (PASTA / "estante.html").read_bytes(), "text/html")
+        if rota == "/mvp":  # segura a resposta até sair um MVP
+            visto = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query).get("n", ["0"])[0]
+            return self.responder(200, json.dumps(motor.partida.esperar_mvp(int(visto) if visto.isdecimal() else 0)).encode(), "application/json")
+        if rota == "/estante/dados":
+            try:
+                codigo, r = 200, motor.ver_estante()
+            except RuntimeError as e:
+                codigo, r = 503, {"erro": str(e)}
+            return self.responder(codigo, json.dumps(r).encode(), "application/json")
         if rota == "/resumo":
             return self.responder(200, json.dumps(motor.resumo()).encode(), "application/json")
         if rota == "/retro/dados":
@@ -397,6 +436,7 @@ class Web(BaseHTTPRequestHandler):
             certo = False
         if certo:
             motor.jogos.receber(d)
+            motor.partida.receber(d)
         self.responder(200 if certo else 403)
 
     def do_POST(self):

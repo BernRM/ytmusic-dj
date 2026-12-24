@@ -7,6 +7,11 @@ Deixa o YouTube Music do PC com cara e recursos de Spotify. É uma camada por ci
 - **DJ:** escolhe blocos de música pelo seu gosto (Last.fm), apresenta com voz e aprende com o que você pula ou curte.
 - **Passagem entre músicas:** o fim de uma toca por cima do começo da outra, também ao pular.
 - **Vinil:** toca-discos no lugar da capa, com troca de disco animada, tela cheia e letra sincronizada.
+- **Pegue o disco:** gire o vinil com o mouse para voltar ou avançar, com som de scratch. Clique no braço para levantar a agulha, ou arraste para escolher o ponto.
+- **Chiado de vinil:** estalinhos bem baixos e o som da agulha. Dá para desligar na Aparência.
+- **Estante:** os discos que você mais ouve, que viram coloridos, prata, ouro e edição rara.
+- **Kit de MVP (CS2):** 10 segundos de uma música sua tocam quando você é MVP, e depois a música volta de onde parou.
+- **Música da sorte (CS2):** quantos rounds você ganhou com cada música tocando.
 - **Tela inicial:** uma loja de discos, com capas para folhear e prateleiras que se mexem na rolagem. Dá para desligar na Aparência.
 - **Rádio da música:** botão na barra que monta uma fila na linha da música atual, misturando conhecidas e novidades.
 - **Som do horário:** o DJ aprende o que você ouve em cada parte do dia.
@@ -38,7 +43,7 @@ Deixa o YouTube Music do PC com cara e recursos de Spotify. É uma camada por ci
 
 ## Privacidade
 
-Nada da sua conta fica nesta pasta: login, gosto aprendido e senhas ficam em `%APPDATA%`. Saem do PC o nome da música e do artista (para o LRCLIB, que busca a letra), as consultas ao Last.fm e o texto das falas (para a voz da Microsoft).
+Nada da sua conta fica nesta pasta: login, gosto aprendido, senhas, estante e kit de MVP ficam em `%APPDATA%`. Saem do PC o nome da música e do artista (para o LRCLIB, que busca a letra), as consultas ao Last.fm e o texto das falas (para a voz da Microsoft).
 
 ## Arquivos
 
@@ -50,10 +55,12 @@ Nada da sua conta fica nesta pasta: login, gosto aprendido e senhas ficam em `%A
 | `dj.py`, `painel.py`, `painel.html` | Motor e painel do DJ |
 | `inicio.mjs` | Tela inicial |
 | `cartao.mjs` | Cartão da letra |
+| `kit.mjs`, `partida.py` | Kit de MVP e música da sorte |
+| `estante.py`, `estante.html` | Estante |
 | `momento.py` | Som do horário e marcos |
 | `retro.py`, `retro.html` | Retrospectiva |
 | `jogos.py` | Percebe quando você está jogando |
 | `spotify.css` | Tema |
 | `configurar.py`, `aplicar-mods.py`, `instalar.ps1` | Instalação |
 
-Testes: `python dj.py`, `python retro.py`, `python momento.py`, `python teste_painel.py`, `python jogos.py` e `python configurar.py --teste`.
+Testes: `python dj.py`, `python retro.py`, `python momento.py`, `python partida.py`, `python estante.py`, `python teste_painel.py`, `python jogos.py` e `python configurar.py --teste`.

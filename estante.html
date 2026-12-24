@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sua estante</title>
+<style>
+*{box-sizing:border-box;margin:0}
+:root{--v:#1ed760;--fundo:#000;--p:#121212;--p2:#1f1f1f;--t2:#b3b3b3;color-scheme:dark}
+body{height:100vh;background:var(--fundo);color:#fff;font:15px/1.45 "Segoe UI Variable Text","Segoe UI",sans-serif;padding:0 8px 8px 0}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+:focus-visible{outline:2px solid #fff;outline-offset:3px}
+main{height:100%;overflow-y:auto;border-radius:10px;background:var(--p);scrollbar-width:thin;scrollbar-color:#4d4d4d transparent;padding:32px 36px 48px}
+h1,h2,.nome{font-family:"Segoe UI Variable Display","Segoe UI",sans-serif}
+h1{font-size:clamp(30px,4vw,52px);line-height:1.05;font-weight:750;letter-spacing:-.03em}
+header p{color:var(--t2);font-size:17px;margin-top:10px;max-width:60ch}
+section{margin-top:40px}h2{font-size:20px;font-weight:700}h2+p{color:var(--t2);font-size:14px}
+.prateleira{--l:clamp(120px,13vw,168px);display:grid;grid-template-columns:repeat(auto-fill,minmax(calc(var(--l)*1.42),1fr));row-gap:30px;margin-top:20px;overflow:hidden}
+.item{text-align:left;min-width:0;padding:4px 0 0;display:block}
+.capa{position:relative;display:block;height:var(--l)}
+/* a tábua atravessa a fileira inteira */
+.capa::after{content:"";position:absolute;left:0;right:-40px;top:100%;height:9px;background:linear-gradient(#8a5a3a,#5c3822 30%,#3a2114);box-shadow:0 8px 14px #0007}
+.luva,.disco{position:absolute;top:0;width:var(--l);height:var(--l)}
+.luva{left:0;border-radius:3px;background:#2a2a2a center/auto 134%;box-shadow:4px 0 12px #0008,inset 0 0 0 1px #ffffff14;display:grid;place-items:center;padding:12px;text-align:center;font-weight:650;color:#ddd;overflow:hidden;overflow-wrap:anywhere;line-height:1.2}
+.disco{left:calc(var(--l)*.28);border-radius:50%;scale:.95;transition:left .45s cubic-bezier(.2,.8,.3,1),rotate .6s cubic-bezier(.2,.8,.3,1);background:var(--rotulo),var(--sulco),var(--cor)}
+.item:is(:hover,:focus-visible) .disco{left:calc(var(--l)*.4);rotate:70deg}
+.item{outline-offset:-2px}
+.nome{display:block;margin:20px 12px 0 0;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.quem{display:block;margin-right:12px;color:var(--t2);font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.disco{--rotulo:radial-gradient(circle,#111 0 2%,var(--selo,#cfcac0) 2.6% 17%,#0000 17.5%);--sulco:conic-gradient(from 20deg,#fff0 6%,#ffffff38 12%,#fff0 18% 56%,#ffffff2b 62%,#fff0 68%),repeating-radial-gradient(circle,#0003 0 1px,#0000 1px 3px);--cor:#111}
+.n1{--cor:color-mix(in srgb,var(--selo,#777) 78%,#000)}
+.n2{--rotulo:radial-gradient(circle,#111 0 2%,#2b2f35 2.6% 17%,#0000 17.5%);--cor:conic-gradient(#8f969e,#eef1f4,#9aa1a9,#dfe4e8,#848b93,#f4f6f8,#a0a7af,#8f969e)}
+.n3{--rotulo:radial-gradient(circle,#111 0 2%,#3a1d05 2.6% 17%,#0000 17.5%);--cor:conic-gradient(#a8741a,#ffe08a,#b9831f,#f6cf66,#96640f,#ffe9a6,#bd8a28,#a8741a)}
+.n4{--rotulo:radial-gradient(circle,#111 0 2%,#fff 2.6% 17%,#0000 17.5%);--cor:conic-gradient(#ff8ac2,#ffd27a,#b7ff9a,#7fe9ff,#a79bff,#ff8ac2,#ffd27a,#7fe9ff,#ff8ac2)}
+
+dialog{border:0;padding:0;margin:auto;border-radius:16px;width:min(780px,94vw);max-height:92vh;background:var(--p2);color:#fff;box-shadow:0 30px 90px #000c;overflow:auto;scrollbar-width:thin}
+dialog::backdrop{background:#000b}dialog:focus{outline:none}
+.ficha{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr)}
+.mesa{--l:min(230px,30vw);display:grid;place-items:center;padding:36px 24px;background:radial-gradient(circle at 40% 40%,color-mix(in srgb,var(--selo,#555) 40%,transparent),transparent 75%)}
+.mesa .capa{width:calc(var(--l)*1.42);height:var(--l)}.mesa .capa::after{display:none}
+.mesa .disco{left:calc(var(--l)*.45);animation:gira 9s linear infinite}@keyframes gira{to{transform:rotate(1turn)}}
+.texto{padding:30px 30px 26px 8px;display:flex;flex-direction:column;min-width:0}
+.texto h2{font-size:26px;line-height:1.12;letter-spacing:-.02em;text-wrap:balance;overflow-wrap:anywhere;color:#fff}.texto .a{font-size:16px;margin-top:4px;color:var(--t2)}
+.texto .v{margin-top:14px}.barra{height:6px;border-radius:6px;background:#ffffff24;margin-top:10px;overflow:hidden}.barra i{display:block;height:100%;border-radius:6px;background:var(--v)}
+.texto small{color:var(--t2);font-size:13.5px;margin-top:6px}
+ol{list-style:none;padding:0;margin:16px 0 20px}li{display:flex;justify-content:space-between;gap:14px;padding:4px 0}li span:first-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}li span:last-child{color:var(--t2);font-variant-numeric:tabular-nums}
+.acoes{display:flex;gap:10px;margin-top:auto;flex-wrap:wrap}.acoes button{border-radius:99px;padding:10px 20px;font-weight:650;background:#ffffff1f}.acoes button:hover{background:#ffffff33}.acoes .forte,.acoes .forte:hover{background:var(--v);color:#111}.acoes button:disabled{opacity:.6;cursor:default}
+@media(max-width:640px){main{padding:24px 20px}.ficha{grid-template-columns:minmax(0,1fr)}.texto{padding:0 24px 24px}.mesa{--l:170px;padding:24px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+<main><header><h1>Sua estante</h1><p id="frase" role="status">Arrumando os discos...</p></header><div id="lugar"></div></main>
+<dialog id="d" aria-labelledby="dn"></dialog>
+<script>
+const $=i=>document.getElementById(i),K=new URLSearchParams(location.search).get("k"),d=$("d");
+const el=(t,c,...f)=>{const e=document.createElement(t);if(c)e.className=c;e.append(...f.filter(x=>x!=null));return e};
+const vz=n=>n.toLocaleString("pt-BR")+(n===1?" vez":" vezes");
+const NOMES=["Vinil preto","Vinil colorido","Disco de prata","Disco de ouro","Edição rara"],VIRA=["entrar","ganhar vinil colorido","virar disco de prata","virar disco de ouro","virar edição rara"];
+let R=null;
+// a cor mais viva da capa
+const cores=new Map(),corDe=id=>{if(!cores.has(id))cores.set(id,new Promise(ok=>{const i=new Image();i.crossOrigin="anonymous";i.onerror=()=>ok("");i.onload=()=>{
+  const c=document.createElement("canvas");c.width=c.height=32;const x=c.getContext("2d",{willReadFrequently:true});x.drawImage(i,0,0,32,32);const p=x.getImageData(0,0,32,32).data,t=Array.from({length:18},()=>[0,0,0,0]);
+  for(let k=0;k<p.length;k+=4){const m=Math.max(p[k],p[k+1],p[k+2]),s=m-Math.min(p[k],p[k+1],p[k+2]);if(s<38)continue;const h=m===p[k]?((p[k+1]-p[k+2])/s+6)%6:m===p[k+1]?2+(p[k+2]-p[k])/s:4+(p[k]-p[k+1])/s,g=t[Math.floor(h*3)%18];g[0]+=s;g[1]+=p[k]*s;g[2]+=p[k+1]*s;g[3]+=p[k+2]*s}
+  const g=t.reduce((a,b)=>b[0]>a[0]?b:a);ok(g[0]>400?`hsl(from rgb(${g.slice(1).map(v=>Math.round(v/g[0])).join(" ")}) h s clamp(38,l,68))`:"")};i.src=`https://i.ytimg.com/vi/${id}/hqdefault.jpg`}));return cores.get(id)};
+const valido=id=>/^[\w-]{11}$/.test(id||"");
+function vestir(caixa,x){const l=caixa.querySelector(".luva");if(!valido(x.capa)){l.textContent=x.nome;return}
+  l.textContent="";l.style.backgroundImage=`url("https://i.ytimg.com/vi/${x.capa}/hqdefault.jpg")`;corDe(x.capa).then(c=>c&&caixa.style.setProperty("--selo",c))}
+const conjunto=x=>el("span","capa",el("span","disco n"+x.nivel),el("span","luva"));
+
+function abrir(x){
+  const mesa=el("div","mesa",conjunto(x)),tocar=el("button","forte","Tocar este disco"),fechar=el("button","","Fechar"),h=el("h2","",x.nome);h.id="dn";vestir(mesa,x);
+  const alvo=R.niveis[x.nivel+1],b=el("i");if(alvo)b.style.width=x.vezes/alvo*100+"%";const barra=alvo?el("div","barra",b):null;
+  const desde=new Date(x.desde*1000).toLocaleDateString("pt-BR",{day:"numeric",month:"long",year:"numeric"});
+  tocar.onclick=async()=>{tocar.disabled=true;tocar.textContent="Montando a fila...";let ok=false;try{ok=(await fetch("/cmd",{method:"POST",headers:{"X-Chave":K},body:JSON.stringify({cmd:"disco",arg:x.id})})).ok}catch{}tocar.textContent=ok?"Já vai começar":"O DJ não respondeu"};
+  fechar.onclick=()=>d.close();
+  d.replaceChildren(el("div","ficha",mesa,el("div","texto",h,el("div","a",x.artista),el("div","v",`${NOMES[x.nivel]}. Você ouviu ${vz(x.vezes)} desde ${desde}.`),barra,el("small","",alvo?`${x.falta===1?"Falta 1 escuta":`Faltam ${x.falta} escutas`} para ${VIRA[x.nivel+1]}.`:"Chegou no nível mais alto."),
+    el("ol","",...x.faixas.slice(0,5).map(([t,n])=>el("li","",el("span","",t),el("span","",n)))),el("div","acoes",tocar,fechar))));
+  d.showModal();tocar.focus({focusVisible:false});
+}
+d.onclick=e=>{if(e.target===d)d.close()};
+
+function montar(){
+  const v=R.discos;
+  if(!v.length){$("frase").textContent="Ainda está vazia. Ouça um disco 3 vezes e ele aparece aqui.";$("lugar").replaceChildren();return}
+  const perto=v.filter(x=>x.falta).sort((a,b)=>a.falta/R.niveis[a.nivel+1]-b.falta/R.niveis[b.nivel+1]||b.vezes-a.vezes)[0];
+  $("frase").textContent=`${v.length} ${v.length===1?"disco":"discos"}.`+(perto?` ${perto.falta===1?"Falta 1 escuta":`Faltam ${perto.falta} escutas`} para ${perto.nome} ${VIRA[perto.nivel+1]}.`:"");
+  $("lugar").replaceChildren(...[4,3,2,1,0].map(n=>{const g=v.filter(x=>x.nivel===n);if(!g.length)return"";
+    return el("section","",el("h2","",NOMES[n]),el("p","",`A partir de ${R.niveis[n]} escutas`),el("div","prateleira",...g.map(x=>{const b=el("button","item",conjunto(x),el("span","nome",x.nome),el("span","quem",`${x.artista}, ${vz(x.vezes)}`));b.dataset.id=x.id;b.onclick=()=>abrir(R.discos.find(y=>y.id===x.id)||x);vestir(b,x);return b})))}));
+}
+async function ler(){
+  let r,j;try{r=await fetch("/estante/dados",{headers:{"X-Chave":K}});j=await r.json()}catch{j={erro:"O DJ foi encerrado. Abra o YT Music de novo."}}
+  if(!r?.ok){$("frase").textContent=j.erro;return setTimeout(ler,4000)}
+  const lugares=x=>JSON.stringify(x?.discos.map(y=>[y.id,y.vezes])),novo=lugares(R)!==lugares(j);
+  const antes=new Map(R?.discos.map(x=>[x.id,x.capa]));R=j;
+  if(novo)montar();else for(const x of j.discos)if(x.capa!==antes.get(x.id)){const b=document.querySelector(`[data-id="${CSS.escape(x.id)}"]`);if(b)vestir(b,x)}
+  setTimeout(ler,j.buscando?2000:30000);  // as capas vão chegando
+}
+addEventListener("message",e=>{if(e.origin!=="https://music.youtube.com"||!e.data?.fundo)return;for(const [k,v] of [["--fundo",e.data.fundo],["--p",e.data.base],["--p2",e.data.alto],["--v",e.data.cor]])document.documentElement.style.setProperty(k,v)});
+ler();
+</script>
+</html>
