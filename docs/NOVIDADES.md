@@ -1,5 +1,12 @@
 # Novidades
 
+## 1.5
+
+- **Karaokê na tela cheia:** cada palavra se preenche na hora em que é cantada, e o resto da letra fica ao fundo
+- **Letra no mini player:** a frase de agora aparece na janelinha. Dá para desligar em Aparência
+- **Repetir um trecho:** botão novo na barra de baixo. Um clique marca o começo, outro o fim, e as pontas podem ser puxadas
+- **App mais leve:** bem menos engasgos ao trocar de tela
+
 ## 1.4
 
 - **Abrir o player ficou suave:** a miniatura cresce e vira o toca-discos num movimento só, e volta do mesmo jeito

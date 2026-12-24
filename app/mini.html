@@ -7,7 +7,10 @@
   :root{--cor:#1ed760}
   *{box-sizing:border-box}
   body{margin:0;height:100vh;overflow:hidden;background:#161616;color:#fff;font:14px/1.3 "Segoe UI Variable Text","Segoe UI",sans-serif;user-select:none;-webkit-app-region:drag;
-    display:grid;grid-template-columns:64px minmax(0,1fr) auto;align-items:center;gap:12px;padding:0 30px 0 12px}
+    display:grid;grid-template-columns:64px minmax(0,1fr) auto;grid-template-rows:88px 34px;align-items:center;column-gap:12px;padding:0 30px 0 12px}
+  /* a frase cantada agora, na faixa de baixo */
+  #frase{grid-column:1/-1;margin-right:-18px;height:34px;display:flex;align-items:center;justify-content:center;text-align:center;font-weight:650;line-height:1.2;text-wrap:balance}
+  #frase span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}#frase span.chega{animation:chega .3s cubic-bezier(.2,0,0,1)}@keyframes chega{from{opacity:0;translate:0 7px}}#frase.longa{font-size:12.5px}
   button{-webkit-app-region:no-drag;border:0;background:none;color:inherit;padding:0;cursor:pointer;display:grid;place-items:center}
   svg{fill:currentColor;display:block}
   #disco{width:64px;height:64px;border-radius:50%;background:repeating-radial-gradient(circle,#070707 0 1.5px,#222 1.5px 3px);box-shadow:0 0 0 1px #3a3a3a,0 4px 12px #0009}
@@ -25,7 +28,7 @@
   #fechar svg{stroke:currentColor;stroke-width:1.6;stroke-linecap:round}
   #trilho{position:absolute;left:0;right:0;bottom:0;height:3px;background:#ffffff1a}
   #feito{height:100%;background:var(--cor);transform-origin:left;transform:scaleX(0)}
-  @media(prefers-reduced-motion:reduce){#capa{animation:none}}
+  @media(prefers-reduced-motion:reduce){#capa,#frase span{animation:none!important}}
 </style>
 <body class="parado">
 <button id="disco" title="Abrir o YT Music" aria-label="Abrir o YT Music"><span id="capa"></span></button>
@@ -35,17 +38,26 @@
   <button id="tocar" data-c="tocar" aria-label="Tocar ou pausar"><svg width="18" viewBox="0 0 24 24"><path/></svg></button>
   <button data-c="proxima" aria-label="Próxima"><svg width="16" viewBox="0 0 24 24"><path d="M19 4h-3v7L5 4v16l11-7v7h3z"/></svg></button>
 </div>
+<div id="frase"></div>
 <button id="fechar" data-c="fechar" aria-label="Fechar o mini player"><svg width="10" viewBox="0 0 10 10"><path d="M1 1l8 8M9 1L1 9"/></svg></button>
 <div id="trilho"><div id="feito"></div></div>
 <script>
   const q = (s) => document.querySelector(s);
   document.querySelectorAll("[data-c]").forEach((b) => { b.onclick = () => mini.comando(b.dataset.c); });
   q("#disco").onclick = () => mini.comando("abrir");
-  let capa = "";
+  let capa = "", linhas = null, base = 0, quando = 0, parado = true, dita = "", espera = 0;
+  // o app manda a frase de agora e as próximas; a hora de trocar é contada aqui
+  const cantar = () => {
+    clearTimeout(espera);
+    const t = base + (parado ? 0 : (performance.now() - quando) / 1000), agora = linhas?.findLast((l) => l[0] <= t), prox = linhas?.find((l) => l[0] > t), x = agora?.[1] || "";
+    if (x !== dita) { dita = x; const s = document.createElement("span"); s.className = "chega"; s.textContent = x; q("#frase").classList.toggle("longa", x.length > 42); q("#frase").replaceChildren(s); }
+    if (prox && !parado) espera = setTimeout(cantar, Math.max(30, (prox[0] - t) * 1000));
+  };
   mini.aoMudar((s) => {
     q("#nome").textContent = s.nome || "Nada tocando"; q("#quem").textContent = s.quem || "";
     if (s.capa !== capa) { capa = s.capa; q("#capa").style.backgroundImage = /^https:/.test(capa) ? `url(${JSON.stringify(capa)})` : ""; }
     document.body.classList.toggle("parado", s.parado);
+    linhas = s.letra; base = s.t; quando = performance.now(); parado = s.parado; cantar();
     q("#tocar path").setAttribute("d", s.parado ? "M7 4l14 8-14 8z" : "M6 4h4v16H6zM14 4h4v16h-4z");
     document.documentElement.style.setProperty("--cor", s.cor);
     q("#feito").style.transform = `scaleX(${s.d ? Math.min(1, s.t / s.d) : 0})`;

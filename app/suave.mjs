@@ -4,6 +4,7 @@
 export function suave() {
   if (window.djSuave || location.host !== "music.youtube.com") return;
   const raiz = document.documentElement, CALMO = matchMedia("(prefers-reduced-motion:reduce)");
+  const J = "dialog:is(#ct,#kt,#nv)";
   const estilo = document.createElement("style"); document.head.append(estilo);
   estilo.textContent = `
     :root{--dj-curva:cubic-bezier(.2,0,0,1)}
@@ -24,14 +25,14 @@ export function suave() {
     ::view-transition-new(dj-fila):only-child{animation:dj-chega .4s var(--dj-curva) both}::view-transition-old(dj-fila):only-child{animation:dj-vai .2s ease both}
 
     /* janelas e telas nossas: entram e saem do mesmo jeito */
-    :is(#ct,#kt,#nv),:is(#ct,#kt,#nv)::backdrop{opacity:0;transition:opacity .2s ease,scale .28s var(--dj-curva),display .28s allow-discrete,overlay .28s allow-discrete}:is(#ct,#kt,#nv){scale:.97}
-    :is(#ct,#kt,#nv)[open],:is(#ct,#kt,#nv)[open]::backdrop{opacity:1;scale:1}
+    ${J},${J}::backdrop{opacity:0;transition:opacity .2s ease,scale .28s var(--dj-curva),display .28s allow-discrete,overlay .28s allow-discrete}${J}{scale:.97}
+    ${J}[open],${J}[open]::backdrop{opacity:1;scale:1}
     #ap{opacity:0;translate:16px 0;transition:opacity .2s ease,translate .28s var(--dj-curva),display .28s allow-discrete}#ap.on{opacity:1;translate:0 0}
     .dj-quadro{display:none;opacity:0;transition:opacity .22s ease,display .22s allow-discrete}.dj-quadro.on{display:block;opacity:1}.dj-quadro.on.abrindo{opacity:0}
     #vt{opacity:0;transition:opacity .26s ease,display .26s allow-discrete}#vt.on{opacity:1}
-    @starting-style{:is(#ct,#kt,#nv)[open]{opacity:0;scale:.97}:is(#ct,#kt,#nv)[open]::backdrop,.dj-quadro.on,#vt.on{opacity:0}#ap.on{opacity:0;translate:16px 0}}
-    .dj-item,.vn-b,#dj-mini,#dj-radio,#ap button,#ap .cartao,:is(#ct,#kt,#nv) button{transition:background-color .15s,color .15s,opacity .15s,box-shadow .15s}
-    @media(prefers-reduced-motion:reduce){:is(#ct,#kt,#nv),:is(#ct,#kt,#nv)::backdrop,#ap,.dj-quadro,#vt,ytmusic-app-layout>#content,ytmusic-player-page.dj-chega{transition:none!important;animation:none!important}}`;
+    @starting-style{${J}[open]{opacity:0;scale:.97}${J}[open]::backdrop,.dj-quadro.on,#vt.on{opacity:0}#ap.on{opacity:0;translate:16px 0}}
+    .dj-item,.vn-b,#dj-mini,#dj-radio,#ap button,#ap .cartao,${J} button{transition:background-color .15s,color .15s,opacity .15s,box-shadow .15s}
+    @media(prefers-reduced-motion:reduce){${J},${J}::backdrop,#ap,.dj-quadro,#vt,ytmusic-app-layout>#content,ytmusic-player-page.dj-chega{transition:none!important;animation:none!important}}`;
 
   const pagina = () => document.querySelector("ytmusic-player-page"), aberto = () => !!pagina()?.hasAttribute("player-page-open");
   const pode = () => document.startViewTransition && !CALMO.matches && !document.hidden;

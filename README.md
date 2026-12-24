@@ -38,7 +38,7 @@ O toca-discos fica no lugar da capa, e tudo nele funciona.
 - **Modo álbum:** "Ouvir o disco" toca o álbum inteiro na ordem. No meio, a música espera você virar para o lado B. Se você estiver longe, ele vira sozinho.
 - **Passagem suave:** o fim de uma música toca por cima do começo da outra, até quando você pula.
 - **Chiado de vinil:** bem baixinho, e dá para desligar.
-- **Tela cheia** com letra sincronizada, e um **cartão da letra** para salvar o trecho como imagem.
+- **Tela cheia** com karaokê, palavra por palavra, e um **cartão da letra** para salvar o trecho como imagem.
 
 <p align="center"><img src="docs/tela.webp" width="88%" alt="Tela cheia com o toca-discos ao lado do nome da música"></p>
 
@@ -104,7 +104,7 @@ No tema **Cinema**, as cores da capa tomam a tela e a luz atrás do disco acompa
 
 <p align="center"><img src="docs/temas.webp" width="100%" alt="Três temas: Cafeteria, Neon e Fundo do mar"></p>
 
-Sete temas prontos ou tudo na mão: cor, fundo, toca-discos, velocidade do giro, barra que dança no ritmo, transição e som. Tem também um **mini player** que fica por cima dos outros programas e uma **tela inicial** em formato de loja de discos.
+Sete temas prontos ou tudo na mão: cor, fundo, toca-discos, velocidade do giro, barra que dança no ritmo, transição e som. Dá para **repetir um trecho** da música marcando o começo e o fim na barra. Tem também um **mini player** com a letra, que fica por cima dos outros programas, e uma **tela inicial** em formato de loja de discos.
 
 <br>
 

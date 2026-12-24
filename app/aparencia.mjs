@@ -4,7 +4,7 @@
 export function ajustes() {
   if (window.djAjustes || location.host !== "music.youtube.com") return;
   const velho = (k) => localStorage.getItem("dj-" + k);
-  const padrao = { fundo: "preto", cor: "capa", barra: "ritmo", vinil: true, estilo: "fosco", giro: 8, letra: true, troca: true, fim: 6, pulo: true, nivelar: true, eq: "natural", mini: false, inicio: true, chiado: true, kit: true, disco: {}, adesivos: [] };
+  const padrao = { fundo: "preto", cor: "capa", barra: "ritmo", vinil: true, estilo: "fosco", giro: 8, letra: true, troca: true, fim: 6, pulo: true, nivelar: true, eq: "natural", mini: false, letraMini: true, inicio: true, chiado: true, kit: true, disco: {}, adesivos: [] };
   let salvo = { vinil: velho("vinil") !== "0", letra: velho("letra") !== "0", estilo: velho("estilo") || "fosco" };
   try { salvo = JSON.parse(velho("ajustes")) || salvo; } catch { /* arquivo de ajustes ruim: volta ao padrão */ }
   const v = { ...padrao };
@@ -170,7 +170,7 @@ export function aparencia() {
         chave("nivelar", "Mesmo volume em todas", "Música baixa sobe, música estourada desce.")),
       secao("Jogo", el("button", { class: "volta", onclick: () => window.djKit?.abrir() }, "Kit de MVP do CS2"), el("p", { class: "dica" }, "Escolha 10 segundos de uma música para tocar quando você for MVP."),
         el("button", { class: "volta", style: "margin-top:12px", onclick: () => window.djCartao?.abrir("jogo") }, "Cartão da última partida")),
-      secao("Mini player", chave("mini", "Mostrar o mini player", "Janelinha por cima dos outros programas. Também tem um botão na barra de baixo.")),
+      secao("Mini player", chave("mini", "Mostrar o mini player", "Janelinha por cima dos outros programas. Também tem um botão na barra de baixo."), chave("letraMini", "Letra no mini player", "Mostra a frase que está sendo cantada.")),
       secao("Versão", el("button", { class: "volta", onclick: () => window.djNovidade?.abrir(true) }, "Procurar atualização")),
       volta));
   document.body.append(painel);

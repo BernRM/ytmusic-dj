@@ -13,6 +13,7 @@ import { kit } from "./kit.mjs";
 import { prepararMini } from "./mini.mjs";
 import { novidade } from "./novidade.mjs";
 import { suave } from "./suave.mjs";
+import { trecho } from "./trecho.mjs";
 
 const pasta = path.dirname(fileURLToPath(import.meta.url));
 const marca = path.join(process.env.APPDATA, "YTMusic DJ", "painel.url");
@@ -27,7 +28,7 @@ export default async function ({ window: janela }) {
   const rodar = async (f, ...a) => janela.webContents.mainFrame.executeJavaScript(`(${f})(${a.map((x) => JSON.stringify(x)).join()})`).catch((e) => console.error(`DJ (${f.name}):`, e));
   const cedo = () => { rodar(ajustes); rodar(mistura); };  // cedo, para já pegar o áudio da primeira música
   const colocar = async () => {
-    cedo(); rodar(ponte); rodar(disco); rodar(cinema); rodar(vinil); rodar(aparencia); rodar(cartao); rodar(kit); rodar(novidade); rodar(menu); rodar(inicio); rodar(suave);
+    cedo(); rodar(ponte); rodar(disco); rodar(cinema); rodar(vinil); rodar(aparencia); rodar(cartao); rodar(kit); rodar(novidade); rodar(trecho); rodar(menu); rodar(inicio); rodar(suave);
     for (let i = 0; i < 60; i++) {
       const url = await readFile(marca, "utf8").catch(() => "");
       if (url) { rodar((u) => window.djMenu?.ligar(u), url + "&app=1"); return atender(url); }
@@ -232,7 +233,7 @@ function menu() {
   const marcar = () => { const b = document.querySelector("#dj-mini"); b?.classList.toggle("on", djAjustes.v.mini); b?.setAttribute("aria-pressed", djAjustes.v.mini); };
   addEventListener("dj-ajuste", marcar);
   // O YT Music redesenha o menu às vezes; recoloca os itens se eles sumirem.
-  setInterval(() => {
+  setInterval(() => requestIdleCallback(() => {
     for (const [sel, mini] of [["#guide-renderer", false], ["#mini-guide-renderer", true]]) {
       const itens = document.querySelector(sel + " ytmusic-guide-section-renderer #items");
       if (itens && !itens.querySelector(".dj-item")) itens.append(
@@ -246,9 +247,9 @@ function menu() {
       if (nova && !b) it.after(botao(it.classList.contains("mini"), "Atualizar", "M12 4v11M7 11l5 5 5-5M5 20h14", "dj-nova", false, () => window.djNovidade?.abrir())); else if (!nova) b?.remove();
     }
     const direita = document.querySelector("ytmusic-player-bar .right-controls-buttons");
-    if (direita && !direita.querySelector("#dj-mini")) { direita.prepend(botaoRadio(), botaoMini()); marcar(); pintarRadio(); }
+    if (direita && !direita.querySelector("#dj-mini")) { direita.prepend(botaoRadio(), window.djTrecho.botao(desenho("M4 8V6h11l-3-3M20 16v2H9l3 3M7 9v6M17 9v6M10 12h4")), botaoMini()); marcar(); pintarRadio(); }
     medir();
-  }, 500);
+  }, { timeout: 500 }), 500);
   addEventListener("resize", medir);
   // Clicar em qualquer outro lugar da navegação volta para o YT Music.
   document.addEventListener("click", (e) => {
@@ -329,8 +330,11 @@ function vinil() {
     #vt-letra::-webkit-scrollbar{display:none}
     #vt.sem-letra #vt-letra{display:none}
     #vt-letra::before,#vt-letra::after{content:"";display:block;height:28vh}
-    #vt-letra button{display:block;width:100%;border:0;background:none;text-align:left;cursor:pointer;color:#ffffff59;font-family:inherit;font-weight:650;font-size:clamp(20px,1.9vw,34px);line-height:1.3;padding:.32em 0;transition:color .35s}
+    #vt-letra button{display:block;width:100%;border:0;background:none;text-align:left;cursor:pointer;color:#ffffff59;font-family:inherit;font-weight:650;font-size:clamp(20px,1.9vw,34px);line-height:1.3;padding:.32em 6% .32em 0;transition:color .35s,filter .45s,scale .45s var(--dj-curva,ease);transform-origin:0 50%}
     #vt-letra button.agora{color:#fff}#vt-letra button:hover{color:#ffffffb0}
+    /* karaokê: a frase de agora em foco, as vizinhas quase, o resto ao fundo */
+    #vt-letra:not(.solta) button{filter:blur(1.8px)}#vt-letra:not(.solta) button.perto{filter:blur(.6px)}#vt-letra:not(.solta):hover button,#vt-letra:not(.solta) button:is(.agora,:focus-visible){filter:none}#vt-letra button.agora{scale:1.05}
+    #vt-letra .agora span{--k:-8%;color:#0000;background:linear-gradient(90deg,#fff calc(var(--k) - 8%),#ffffff52 calc(var(--k) + 8%));-webkit-background-clip:text;background-clip:text}
     #vt-letra.solta button{color:#ffffffc0;cursor:default;font-size:clamp(17px,1.4vw,25px);font-weight:500}
     #vt-barra{position:absolute;left:5vw;right:5vw;bottom:3.2vh;display:flex;align-items:center;gap:14px;transition:opacity .4s}
     #vt.quieto{cursor:none}#vt.quieto #vt-barra{opacity:0}
@@ -380,7 +384,9 @@ function vinil() {
 
   // ----- barra de progresso em onda, no ritmo do som -----
   const CALMO = matchMedia("(prefers-reduced-motion:reduce)");
-  const onda = (pai) => { const o = el("canvas", "", pai); o.className = "onda"; o.setAttribute("aria-hidden", "true"); o.p = 0; return o; };
+  // quem avisa o tamanho é o navegador: perguntar a cada quadro o obrigava a refazer a conta da página inteira
+  const medida = new ResizeObserver((v) => { for (const { target: o, contentRect: r } of v) { o.larg = r.width; o.alt = r.height; } });
+  const onda = (pai) => { const o = el("canvas", "", pai); o.className = "onda"; o.setAttribute("aria-hidden", "true"); o.p = 0; medida.observe(o); return o; };
   let ondaBarra = null;
   const pintarBarra = () => {
     const feito = document.querySelector("ytmusic-player-bar #progress-bar #primaryProgress");
@@ -391,7 +397,7 @@ function vinil() {
   };
   let forca = 0, fase = 0, picoGrave = -60;
   const desenharOnda = (o) => {
-    const r = devicePixelRatio, w = Math.round(o.clientWidth * r), h = Math.round(o.clientHeight * r), fim = o.p * w;
+    const r = devicePixelRatio, w = Math.round((o.larg || 0) * r), h = Math.round((o.alt || 0) * r), fim = o.p * w;
     const chave = [w, h, fim, forca > .01 ? fase : 0, corAtual].join();
     if (!w || o.chave === chave) return;
     o.chave = chave;
@@ -415,13 +421,13 @@ function vinil() {
     forca += (alvo - forca) * (1 - Math.exp(-passou / (alvo > forca ? 60 : 260)));  // sobe na batida, desce devagar
     if (!CALMO.matches) fase = (fase + passou * .0039) % (2 * Math.PI);
     if (ondaBarra) desenharOnda(ondaBarra);
-    if (aberta) desenharOnda(ondaTela);
+    if (aberta) { desenharOnda(ondaTela); if (tela.classList.contains("karaoke")) seguirLetra(mp()?.getCurrentTime?.() || 0); }
     if (sl.isConnected) desenhar(agora, faixas, tocando);
   };
 
   // ----- música sem letra: espectro do som -----
   const sl = el("div", "sl"), tinta = el("canvas", "", sl), slTitulo = el("b", "", sl), slTexto = el("span", "", sl);
-  tinta.setAttribute("aria-hidden", "true");
+  tinta.setAttribute("aria-hidden", "true"); medida.observe(tinta);
   let analisador = null, fonte = null, pico = -60;
   const N = 40, alturas = new Float32Array(N);
   document.addEventListener("peard:audio-can-play", ({ detail: { audioContext: c, audioSource: f } }) => {
@@ -440,7 +446,7 @@ function vinil() {
     });
   };
   const desenhar = (agora, faixas, tocando) => {
-    const r = devicePixelRatio, w = Math.round(tinta.clientWidth * r), h = Math.round(tinta.clientHeight * r);
+    const r = devicePixelRatio, w = Math.round((tinta.larg || 0) * r), h = Math.round((tinta.alt || 0) * r);
     if (!w) return;
     if (tinta.width !== w || tinta.height !== h) { tinta.width = w; tinta.height = h; }
     const x = tinta.getContext("2d");
@@ -524,6 +530,35 @@ function vinil() {
 
   // ----- letra (LRCLIB, base aberta) -----
   let letra = { chave: "", linhas: [], sinc: false, instr: false }, pedida = "", desde = 0, atual = -1;
+  // tempo de cada palavra, no formato da LRCLIB (um YAML simples)
+  const lerPalavras = (arq) => {
+    const solta = (s) => (s[0] === "'" ? s.slice(1, -1).replace(/''/g, "'") : s[0] === '"' ? JSON.parse(s) : s), v = [];
+    let l = null, w = null;
+    for (const s of arq.slice(arq.indexOf("\nlines:") + 7).split("\n")) {
+      let m;
+      if (/^\S/.test(s) && s[0] !== "-") break;
+      if ((m = s.match(/^- text: ?(.*)$/))) { v.push(l = { x: m[1], p: [] }); w = null; }
+      else if (!l) continue;
+      else if ((m = s.match(/^  (start|end)_ms: (\d+)/))) l[m[1] === "start" ? "t" : "fim"] = m[2] / 1000;
+      else if ((m = s.match(/^  - text: ?(.*)$/))) l.p.push(w = { x: solta(m[1]) });
+      else if (w && (m = s.match(/^    start_ms: (\d+)/))) w.t = m[1] / 1000;
+      else if (!w && !/^  words:/.test(s) && s.trim()) l.x += " " + s.trim();  // frase comprida, quebrada em duas linhas
+    }
+    const saida = []; let fim = 0;
+    for (const x of v) {
+      if (!(x.t >= 0) || x.p.some((w) => !(w.t >= 0))) continue;
+      x.x = x.p.length ? x.p.map((w) => w.x).join("").trim() : solta(x.x); if (!x.x) continue;
+      if (x.t - fim > 6) saida.push({ t: fim, x: "♪", p: [] });
+      saida.push(x); fim = x.fim || x.t;
+    }
+    return saida;
+  };
+  // sem o tempo das palavras, divide o da frase pelo tamanho de cada uma
+  const estimar = (l, prox) => {
+    if (l.p?.length || l.x === "♪") return;
+    const ps = l.x.split(/(?<=\s)/), n = l.x.length, dur = Math.min(prox ? prox.t - l.t : 8, .5 + n * .085); let foi = 0;
+    l.p = ps.map((x) => { const w = { x, t: l.t + dur * foi / n }; foi += x.length; return w; }); l.fim = l.t + dur;
+  };
   const buscarLetra = async (chave, nome, quem, dur) => {
     const limpo = nome.replace(/\s*[([].*?[)\]]/g, "").replace(/\s+-\s+.*(remaster|live|version|edit).*$/i, "").trim();
     const primeiro = quem.split(/, | e | & /)[0];
@@ -534,13 +569,16 @@ function vinil() {
       if (achadas.some((x) => x.syncedLyrics && Math.abs(x.duration - dur) <= 3)) break;
     }
     achadas = achadas.map((x) => ({ ...x, dif: Math.abs(x.duration - dur) })).sort((a, b) => a.dif - b.dif);
-    const s = achadas.find((x) => x.syncedLyrics && x.dif <= 3), l = achadas.find((x) => x.plainLyrics && x.dif <= 15);
-    const linhas = s ? s.syncedLyrics.split("\n").map((x) => x.match(/^\[(\d+):(\d+(?:\.\d+)?)\]\s*(.*)$/)).filter(Boolean).map((m) => ({ t: m[1] * 60 + +m[2], x: m[3] || "♪" })).filter((l, i, v) => l.x !== "♪" || v[i - 1]?.x !== "♪")
+    let porPalavra = [];
+    try { const w = achadas.find((x) => x.hasWordSync && x.lyricsfile && x.dif <= 2); if (w) porPalavra = lerPalavras(w.lyricsfile); } catch { /* arquivo estranho: usa a letra por frase */ }
+    const s = porPalavra.length > 3 || achadas.find((x) => x.syncedLyrics && x.dif <= 3), l = achadas.find((x) => x.plainLyrics && x.dif <= 15);
+    const linhas = s === true ? porPalavra : s ? s.syncedLyrics.split("\n").map((x) => x.match(/^\[(\d+):(\d+(?:\.\d+)?)\]\s*(.*)$/)).filter(Boolean).map((m) => ({ t: m[1] * 60 + +m[2], x: m[3] || "♪" })).filter((l, i, v) => l.x !== "♪" || v[i - 1]?.x !== "♪")
       : l ? l.plainLyrics.split("\n").filter((x) => x.trim()).map((x) => ({ x })) : [];
     if (pedida !== chave) return;  // a música já mudou
     letra = { chave, linhas, sinc: !!s, instr: !linhas.length && achadas.some((x) => x.instrumental && x.dif <= 3) }; atual = -1;
+    if (s) linhas.forEach((x, i) => estimar(x, linhas[i + 1]));
     caixa.classList.toggle("solta", !s); caixa.scrollTop = 0;
-    caixa.replaceChildren(...linhas.map((l) => { const b = document.createElement("button"); b.textContent = l.x; if (s) b.onclick = () => mp()?.seekTo(l.t, true); else b.tabIndex = -1; return b; }));
+    caixa.replaceChildren(...linhas.map((l) => { const b = document.createElement("button"); if (l.p?.length) for (const w of l.p) el("span", "", b).textContent = w.x; else b.textContent = l.x; if (s) b.onclick = () => mp()?.seekTo(l.t, true); else b.tabIndex = -1; return b; }));
   };
   window.djLetra = async () => {  // para o cartão da letra
     const m = navigator.mediaSession.metadata, d = mp()?.getDuration?.() || 0, chave = chaveDe(m);
@@ -636,24 +674,40 @@ function vinil() {
   };
   document.addEventListener("dj-lado", () => pintar());
 
+  // acende a frase e preenche cada palavra enquanto ela é cantada
+  const seguirLetra = (t) => {
+    if (!letra.sinc) return;
+    const v = letra.linhas; let i = atual;
+    if (!(i >= 0 && v[i].t <= t + .12 && !(v[i + 1]?.t <= t + .12))) { i = -1; while (i + 1 < v.length && v[i + 1].t <= t + .12) i++; }
+    if (i !== atual) {
+      for (const k of [-1, 0, 1]) caixa.children[atual + k]?.classList.remove("agora", "perto");
+      atual = i;
+      for (const k of [-1, 1]) caixa.children[i + k]?.classList.add("perto");
+      const b = caixa.children[i];
+      if (b) { b.classList.add("agora"); for (const s of b.children) s.k = -1; caixa.scrollTo({ top: b.offsetTop - caixa.offsetTop - caixa.clientHeight * .4, behavior: "smooth" }); }
+    }
+    const ps = v[i]?.p, b = caixa.children[i]; if (!ps?.length || !b) return;
+    ps.forEach((w, n) => {
+      const fim = ps[n + 1]?.t ?? Math.max(w.t + .2, v[i].fim || w.t + .5), k = Math.round(Math.max(0, Math.min(1, (t - w.t) / Math.max(.05, fim - w.t))) * 100), s = b.children[n];
+      if (s && s.k !== k) { s.k = k; s.style.setProperty("--k", k * 1.16 - 8 + "%"); }
+    });
+  };
+  // busca a letra 1 s depois da troca, quando a duração já é a da música nova
+  let vista = "";
+  const cuidarDaLetra = (m, d) => {
+    const chave = chaveDe(m);
+    if (vista !== chave) { vista = chave; desde = Date.now(); }
+    if (m?.title && d && pedida !== chave && Date.now() - desde > 1000) { pedida = chave; buscarLetra(chave, m.title, m.artist || "", d); }
+  };
   const pintarTela = (m, t, d, parado) => {
     const chave = chaveDe(m);
-    if (titulo.textContent !== (m?.title || "")) { titulo.textContent = m?.title || ""; desde = Date.now(); }
+    if (titulo.textContent !== (m?.title || "")) titulo.textContent = m?.title || "";
     artista.textContent = m?.artist || "";
-    // espera 1 s após a troca para a duração já ser a da música nova
-    if (m?.title && d && pedida !== chave && Date.now() - desde > 1000) { pedida = chave; buscarLetra(chave, m.title, m.artist || "", d); }
+    cuidarDaLetra(m, d);
     const tem = A.v.letra && letra.chave === chave && letra.linhas.length > 0;
     const nada = letra.chave === chave && !letra.linhas.length;
-    tela.classList.toggle("sem-letra", !tem);
+    tela.classList.toggle("sem-letra", !tem); tela.classList.toggle("karaoke", tem && letra.sinc);
     semLetra(A.v.letra && nada ? info : null, m);
-    if (tem && letra.sinc) {
-      let i = -1; while (i + 1 < letra.linhas.length && letra.linhas[i + 1].t <= t + .2) i++;
-      if (i !== atual) {
-        caixa.children[atual]?.classList.remove("agora"); atual = i;
-        const l = caixa.children[i];
-        if (l) { l.classList.add("agora"); caixa.scrollTo({ top: l.offsetTop - caixa.offsetTop - caixa.clientHeight * .4, behavior: "smooth" }); }
-      }
-    }
     if (!arrastando) { busca.max = Math.floor(d); busca.value = t; andar(); }
     iPlay.setAttribute("d", parado ? "M7 4l14 8-14 8z" : "M6 4h4v16H6zM14 4h4v16h-4z");
     bLetra.textContent = nada ? (A.v.letra ? "Ocultar ondas" : "Mostrar ondas") : A.v.letra ? "Ocultar letra" : "Mostrar letra";
@@ -761,8 +815,12 @@ function vinil() {
   const avisarMini = () => {
     if (!A.v.mini) return;
     const m = navigator.mediaSession.metadata, d = Math.round(mp()?.getDuration?.() || 0);
-    const s = { nome: m?.title, quem: m?.artist, capa: m?.artwork?.at(-1)?.src || "", parado: document.querySelector("video")?.paused !== false, t: Math.floor(mp()?.getCurrentTime?.() || 0), d, cor: corAtual };
-    const j = JSON.stringify(s); if (j !== enviado) { enviado = j; window.ipcRenderer?.send("dj:estado", s); }
+    const comLetra = A.v.letraMini && letra.sinc && letra.chave === chaveDe(m), t = mp()?.getCurrentTime?.() || 0;
+    if (A.v.letraMini) cuidarDaLetra(m, d);
+    // vão a frase de agora e as próximas: o relógio do mini player acerta a hora de cada uma
+    const i = comLetra ? letra.linhas.findLastIndex((l) => l.t <= t) : 0;
+    const s = { letra: comLetra ? letra.linhas.slice(Math.max(0, i), i + 4).map((l) => [l.t, l.x]) : null, nome: m?.title, quem: m?.artist, capa: m?.artwork?.at(-1)?.src || "", parado: document.querySelector("video")?.paused !== false, t: Math.floor(t), d, cor: corAtual };
+    const j = JSON.stringify(s); if (j !== enviado) { enviado = j; window.ipcRenderer?.send("dj:estado", { ...s, t }); }
   };
   // prêmios das conquistas: cor do disco e até 3 adesivos na madeira
   const enfeitar = () => {
@@ -771,7 +829,7 @@ function vinil() {
   };
   const aoAjustar = (k) => {
     if (k.includes("disco") || k.includes("adesivos")) enfeitar();
-    if (k.includes("mini")) { enviado = ""; avisarMini(); window.ipcRenderer?.send("dj:mini", A.v.mini); }
+    if (k.includes("mini") || k.includes("letraMini")) { enviado = ""; avisarMini(); window.ipcRenderer?.send("dj:mini", A.v.mini); }
     if (k.includes("cor")) aplicarCor();
     if (k.includes("giro")) vn.style.setProperty("--giro", A.v.giro + "s");
     pintar();
@@ -780,7 +838,7 @@ function vinil() {
   aoAjustar(["mini", "cor", "giro", "disco"]);
 
   requestAnimationFrame(animar);
-  setInterval(pintar, 250);
+  setInterval(() => requestIdleCallback(pintar, { timeout: 400 }), 250);  // nas folgas, para não disputar com o YouTube
   for (const e of ["play", "pause"]) document.addEventListener(e, pintar, true);
   pintar();
 }
@@ -1005,7 +1063,7 @@ function mistura() {
     somDoVinil(v);
     parado = v.paused ? parado + 1 : 0;
     if (parado > 20 && !window.djDisco?.estado()?.esperando) calar(.2);  // você pausou no meio da transição
-    if (v.paused || !(d > 30)) return;
+    if (window.djTrecho?.passou(id, t) || v.paused || !(d > 30)) return;
     preparar(id, t, d);
     const falta = d - t, bar = document.querySelector("ytmusic-player-bar");
     if (falta <= A.v.fim && falta > Math.min(2, A.v.fim / 2) && avancei !== id && pronto?.id === id && pronto.fim > d - 1 && bar?.getAttribute("repeat-mode") !== "ONE" && bar?.repeatMode !== "ONE") {

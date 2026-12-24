@@ -200,5 +200,5 @@ export function inicio() {
     if (Date.now() - lido > 600000) saudar();
   };
   addEventListener("dj-ajuste", vigiar); document.addEventListener("yt-navigate-finish", vigiar);
-  setInterval(() => { if (!document.hidden) vigiar(); }, 600); vigiar();
+  setInterval(() => { if (!document.hidden) requestIdleCallback(vigiar, { timeout: 900 }); }, 600); vigiar();
 }
