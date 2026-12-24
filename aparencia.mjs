@@ -4,13 +4,19 @@
 export function ajustes() {
   if (window.djAjustes || location.host !== "music.youtube.com") return;
   const velho = (k) => localStorage.getItem("dj-" + k);
-  const padrao = { cor: "capa", barra: "ritmo", vinil: true, estilo: "fosco", giro: 8, letra: true, troca: true, fim: 6, pulo: true, nivelar: true, eq: "natural", mini: false };
+  const padrao = { fundo: "preto", cor: "capa", barra: "ritmo", vinil: true, estilo: "fosco", giro: 8, letra: true, troca: true, fim: 6, pulo: true, nivelar: true, eq: "natural", mini: false };
   let salvo = { vinil: velho("vinil") !== "0", letra: velho("letra") !== "0", estilo: velho("estilo") || "fosco" };
   try { salvo = JSON.parse(velho("ajustes")) || salvo; } catch { /* arquivo de ajustes ruim: volta ao padrão */ }
   const v = { ...padrao };
   for (const k in padrao) if (typeof salvo[k] === typeof padrao[k]) v[k] = salvo[k];
+  // fundo, superfície, destaque, destaque ao passar o mouse
+  const FUNDOS = { preto: ["#000", "#121212", "#1f1f1f", "#2a2a2a"], cafe: ["#140d09", "#1f1510", "#2d201a", "#3a2a22"], neon: ["#0a0518", "#140b2a", "#21143f", "#2e1d55"],
+    mar: ["#04141b", "#0a2029", "#12303c", "#1a3f4e"], grafite: ["#1a1b1d", "#232427", "#2f3135", "#3b3d42"],
+    capa: ["color-mix(in srgb,var(--dj-cor,#1ed760) 9%,#060606)", "color-mix(in srgb,var(--dj-cor,#1ed760) 14%,#0e0e0e)", "color-mix(in srgb,var(--dj-cor,#1ed760) 20%,#181818)", "color-mix(in srgb,var(--dj-cor,#1ed760) 26%,#222)"] };
+  const pintarFundo = () => (FUNDOS[v.fundo] || FUNDOS.preto).forEach((c, i) => document.documentElement?.style.setProperty(["--dj-fundo", "--dj-base", "--dj-alto", "--dj-topo"][i], c));
+  addEventListener("dj-ajuste", pintarFundo); pintarFundo();
   window.djAjustes = {
-    v, padrao,
+    v, padrao, FUNDOS,
     mudar(novos) {
       Object.assign(v, novos);
       localStorage.setItem("dj-ajustes", JSON.stringify(v));
@@ -33,7 +39,7 @@ export function aparencia() {
     return s;
   };
   document.head.append(el("style", {}, `
-    #ap{position:fixed;right:20px;width:392px;max-width:calc(100vw - 40px);box-sizing:border-box;z-index:4;display:none;flex-direction:column;background:#181818;color:#fff;border-radius:16px;box-shadow:0 24px 70px #000c,0 0 0 1px #ffffff14;font:400 14px/1.4 "Segoe UI Variable Text","Segoe UI",sans-serif;color-scheme:dark;overflow:hidden}
+    #ap{position:fixed;right:20px;width:392px;max-width:calc(100vw - 40px);box-sizing:border-box;z-index:4;display:none;flex-direction:column;background:var(--dj-base,#181818);color:#fff;border-radius:16px;box-shadow:0 24px 70px #000c,0 0 0 1px #ffffff14;font:400 14px/1.4 "Segoe UI Variable Text","Segoe UI",sans-serif;color-scheme:dark;overflow:hidden}
     #ap.on{display:flex;animation:ap-entra .22s cubic-bezier(.2,.8,.3,1)}@keyframes ap-entra{from{opacity:0;translate:16px 0}}
     #ap header{display:flex;align-items:center;justify-content:space-between;padding:16px 12px 12px 22px}
     #ap h2{margin:0;font:700 20px/1.2 "Segoe UI Variable Display","Segoe UI",sans-serif}
@@ -57,6 +63,10 @@ export function aparencia() {
     #ap .cartao svg{width:84px;height:20px;fill:none;stroke:var(--dj-cor,#1ed760);stroke-width:2.6;stroke-linecap:round}
     #ap .toca{width:52px;height:52px;border-radius:9px;display:grid;place-items:center;background:var(--b)}
     #ap .toca::before{content:"";width:40px;height:40px;border-radius:50%;background:radial-gradient(circle,#ddd 0 5%,var(--dj-cor,#1ed760) 6% 34%,#0b0b0b 35% 48%,#222 49% 51%,#0b0b0b 52% 64%,#222 65% 67%,#0b0b0b 68%)}
+    #ap .tema{align-items:stretch;padding:7px 7px 9px;gap:7px}
+    #ap .tema .amostra{height:46px;border-radius:7px;background:var(--b);box-shadow:inset 0 0 0 1px #ffffff1a;display:flex;align-items:center;justify-content:center;gap:7px}
+    #ap .tema .amostra::before{content:"";width:24px;height:24px;border-radius:50%;background:radial-gradient(circle,var(--c) 0 38%,#0a0a0a 40%)}
+    #ap .tema .amostra::after{content:"";width:30px;height:4px;border-radius:4px;background:var(--c)}
     #ap .linha{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:7px 0;cursor:pointer}
     #ap .linha small{display:block;color:#b3b3b3;font-size:12.5px}
     #ap .chave{appearance:none;flex:none;width:42px;height:24px;margin:0;border-radius:99px;background:#535353;position:relative;cursor:pointer;transition:background .2s}
@@ -85,6 +95,17 @@ export function aparencia() {
   };
   const grupo = (nome, classe, n, ...f) => { const g = el("div", { class: classe, role: "radiogroup", "aria-label": nome }, ...f); g.style.setProperty("--n", n); return g; };
   const secao = (nome, ...f) => el("section", {}, el("h3", {}, nome), ...f);
+
+  // temas: cada um é só um conjunto de ajustes, então dá para escolher um e mudar o que quiser depois
+  const TEMAS = { Clássico: { fundo: "preto", cor: "capa", barra: "ritmo", vinil: true, estilo: "fosco" }, Camaleão: { fundo: "capa", cor: "capa", barra: "ritmo", vinil: true, estilo: "capa" },
+    Cafeteria: { fundo: "cafe", cor: "#e8a869", barra: "calma", vinil: true, estilo: "madeira" }, Neon: { fundo: "neon", cor: "#ff5fd2", barra: "ritmo", vinil: true, estilo: "capa" },
+    "Fundo do mar": { fundo: "mar", cor: "#5fd4e6", barra: "calma", vinil: true, estilo: "fosco" }, Minimalista: { fundo: "grafite", cor: "#f2f2f2", barra: "reta", vinil: false } };
+  const temas = Object.entries(TEMAS).map(([nome, t]) => {
+    const i = el("input", { type: "radio", name: "ap-tema", "aria-label": nome, onchange: () => A.mudar(t) }), am = el("span", { class: "amostra" });
+    am.style.setProperty("--b", A.FUNDOS[t.fundo][1]); am.style.setProperty("--c", t.cor === "capa" ? "var(--dj-cor,#1ed760)" : t.cor);
+    redesenhar.push(() => { i.checked = Object.keys(t).every((k) => A.v[k] === t[k]); });
+    return el("label", { class: "cartao tema", title: nome }, i, am, nome);
+  });
 
   // cor
   const daCapa = opcao("cor", "capa", "cor", "Cor da capa do álbum");
@@ -130,6 +151,7 @@ export function aparencia() {
   const painel = el("aside", { id: "ap", "aria-label": "Aparência", onkeydown: (e) => { if (e.key === "Escape") abrir(false); e.stopPropagation(); } },
     el("header", {}, el("h2", {}, "Aparência"), el("button", { class: "x", "aria-label": "Fechar", onclick: () => abrir(false) }, svg("0 0 18 18", "M3 3l12 12M15 3L3 15"))),
     el("div", { class: "corpo" },
+      secao("Temas", grupo("Temas", "cartoes", 3, ...temas), el("p", { class: "dica" }, "Muda tudo de uma vez. Depois ajuste o que quiser abaixo.")),
       secao("Cor", grupo("Cor", "cores", 1, daCapa, ...cores.map(([c, n]) => { const o = opcao("cor", c, "cor", n); o.style.setProperty("--c", c); return o; }), outra), dicaCor),
       secao("Barra da música", grupo("Barra da música", "cartoes", 3,
         opcao("barra", "ritmo", "cartao", "No ritmo", svg("0 0 84 20", "M2 10q5-6 10 0t10 0q5-20 10 0t10 0q5-20 10 0t10 0q5-8 10 0t10 0"), "No ritmo"),

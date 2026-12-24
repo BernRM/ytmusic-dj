@@ -7,7 +7,8 @@ Deixa o YouTube Music do PC com cara e recursos de Spotify. É uma camada por ci
 - **DJ:** escolhe blocos de música pelo seu gosto (Last.fm), apresenta com voz e aprende com o que você pula ou curte.
 - **Passagem entre músicas:** o fim de uma toca por cima do começo da outra, também ao pular.
 - **Vinil:** toca-discos no lugar da capa, com troca de disco animada, tela cheia e letra sincronizada.
-- **Aparência:** janelinha para escolher cor, barra da música, estilo do vinil, transição e som.
+- **Retrospectiva:** seu ano ou mês em música, em formato de história, com imagem para compartilhar. Conta a partir do dia em que seu Last.fm começou.
+- **Aparência:** seis temas prontos e janelinha para escolher cor, barra da música, estilo do vinil, transição e som.
 - **Mini player:** janela pequena por cima dos outros programas.
 - **Som:** mesmo volume em todas as músicas e ajustes de graves, voz e brilho.
 - **Modo jogo:** abaixa a música durante a ação no CS2, LoL, Valorant e Deadlock.
@@ -42,8 +43,9 @@ Nada da sua conta fica nesta pasta: login, gosto aprendido e senhas ficam em `%A
 | `aparencia.mjs` | Ajustes e janelinha Aparência |
 | `mini.mjs`, `mini-preload.cjs`, `mini.html` | Mini player |
 | `dj.py`, `painel.py`, `painel.html` | Motor e painel do DJ |
+| `retro.py`, `retro.html` | Retrospectiva |
 | `jogos.py` | Percebe quando você está jogando |
 | `spotify.css` | Tema |
 | `configurar.py`, `aplicar-mods.py`, `instalar.ps1` | Instalação |
 
-Testes: `python dj.py`, `python jogos.py` e `python configurar.py --teste`.
+Testes: `python dj.py`, `python retro.py`, `python jogos.py` e `python configurar.py --teste`.

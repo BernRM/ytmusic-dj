@@ -1,7 +1,7 @@
 """Painel do DJ: motor em segundo plano + página local aberta como janela de app."""
 import ctypes, hmac, json, os, pathlib, queue, secrets, subprocess, sys, threading, time, urllib.error, urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-import dj, jogos
+import dj, jogos, retro
 
 PORTA = 26540
 PASTA = pathlib.Path(__file__).parent
@@ -35,6 +35,7 @@ class Motor(threading.Thread):
             pass
         self.pend, self.fora, self.atual, self.fala, self.arq = {}, 0, None, None, None
         self.vol, self.jogos, self.em_acao = None, jogos.Jogos(), False
+        self.fm, self.retros, self.trava_retro = None, {}, threading.Lock()
         self.gosto, self.mapa, self.pulo_meu = dj.Gosto(DADOS / "gosto.json"), {}, False
         self.st["gosto"] = self.gosto.resumo()
 
@@ -72,7 +73,7 @@ class Motor(threading.Thread):
                 time.sleep(15)
                 self.pear = dj.Pear()
             self.st["ocupado"] = "Lendo seu gosto musical..."
-            fm = dj.LastFM()
+            fm = self.fm = dj.LastFM()
             self.cur = dj.Curador(fm, gosto=self.gosto)
             self.st["mixes"] = [a for a, _ in fm.top_artistas("1month", 6)]
             self.st["retro"] = {n: {"artistas": fm.top_artistas(p, 5), "faixas": fm.top_faixas(p, 5)}
@@ -222,6 +223,27 @@ class Motor(threading.Thread):
         self.st["dj"] = True
         self.pular()
 
+    def retrospectiva(self, nome):
+        if nome not in ("ano", "mes", "passado"):
+            raise RuntimeError("Período inválido.")
+        if not self.fm or not self.cur:
+            raise RuntimeError(self.st["erro"] or "O DJ ainda está conectando. Tente de novo em alguns segundos.")
+        with self.trava_retro:  # um pedido por vez; vale por 30 minutos
+            quando, r = self.retros.get(nome, (0, None))
+            if time.time() - quando > 1800:
+                r = retro.montar(self.fm, self.pear, nome)
+                self.retros[nome] = time.time(), r
+            return r
+
+    def cmd_retro(self, nome):
+        r = self.retrospectiva(nome)
+        achadas = self.enfileirar(r.get("tocar", []))
+        if not achadas:
+            raise RuntimeError("Não achei essas músicas agora.")
+        self.anunciar("retro", f"Direto da sua retrospectiva de {r['titulo']}.", achadas)
+        self.st["dj"] = True
+        self.pular()
+
     def imediato(self, cmd, arg):
         """Comandos leves, sem esperar o motor."""
         rotas = {"play": "toggle-play", "next": "next", "prev": "previous", "like": "like"}
@@ -282,6 +304,15 @@ class Web(BaseHTTPRequestHandler):
         rota = urllib.parse.urlparse(self.path).path
         if rota == "/":
             return self.responder(200, (PASTA / "painel.html").read_bytes(), "text/html")
+        if rota == "/retro":
+            return self.responder(200, (PASTA / "retro.html").read_bytes(), "text/html")
+        if rota == "/retro/dados":
+            q = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
+            try:
+                codigo, r = 200, motor.retrospectiva(q.get("p", [""])[0])
+            except Exception as e:
+                codigo, r = 503, {"erro": str(e) if isinstance(e, RuntimeError) else "O Last.fm não respondeu. Tente de novo daqui a pouco."}
+            return self.responder(codigo, json.dumps(r).encode(), "application/json")
         if rota != "/estado":
             return self.responder(404)
         self.send_response(200)

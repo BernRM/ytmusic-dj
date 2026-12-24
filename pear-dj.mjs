@@ -34,19 +34,27 @@ export default async function ({ window: janela }) {
 // Itens DJ e Aparência no menu lateral, e o botão do mini player. Roda dentro da página do YT Music.
 function menu() {
   if (window.djMenu || location.host !== "music.youtube.com") return;
-  let quadro = null, aberto = false, url = "";
-  window.djMenu = { ligar(u) { url = u; if (quadro) quadro.src = u; } };
+  const quadros = {};  // uma página por item: DJ e Retrospectiva
+  let quadro = null, aberto = "", url = "";
+  const endereco = (nome) => (nome === "retro" ? url.replace("/?", "/retro?") : url);
+  const vestirQuadro = (q) => {  // manda as cores do tema para dentro
+    const c = getComputedStyle(document.documentElement), p = (n, d) => c.getPropertyValue(n).trim() || d;
+    if (url) q.contentWindow?.postMessage({ fundo: p("--dj-fundo", "#000"), base: p("--dj-base", "#121212"), alto: p("--dj-alto", "#1f1f1f"), cor: p("--dj-cor", "#1ed760") }, new URL(url).origin);
+  };
+  const vestirTodos = () => Object.values(quadros).forEach(vestirQuadro);
+  addEventListener("dj-ajuste", () => setTimeout(vestirTodos)); document.addEventListener("dj-capa", vestirTodos);
+  window.djMenu = { ligar(u) { url = u; for (const n in quadros) quadros[n].src = endereco(n); } };
   const estilo = document.createElement("style");
   estilo.textContent = `
     .dj-item{display:flex;align-items:center;gap:20px;width:100%;height:48px;margin:0;padding:0 16px;border:0;border-radius:6px;background:none;color:#fff;font:500 16px "Segoe UI Variable Text","Segoe UI",sans-serif;cursor:pointer;text-align:left}
-    .dj-item:hover{background:#1f1f1f}.dj-item.on{background:#232323;color:var(--dj-cor,#1ed760)}
+    .dj-item:hover{background:var(--dj-alto,#1f1f1f)}.dj-item.on{background:var(--dj-topo,#232323);color:var(--dj-cor,#1ed760)}
     .dj-item:focus-visible{outline:2px solid #fff}
     .dj-item svg{width:24px;height:24px;flex:none}
     .dj-item.mini{flex-direction:column;justify-content:center;gap:5px;height:64px;padding:0;font-size:10px}
     html.dj-on ytmusic-guide-entry-renderer[active] tp-yt-paper-item{background:none!important}
     #dj-mini{border:0;background:none;color:#909090;width:40px;height:40px;padding:8px;border-radius:50%;cursor:pointer;flex:none}
     #dj-mini:hover{color:#fff}#dj-mini.on{color:var(--dj-cor,#1ed760)}#dj-mini svg{width:24px;height:24px;display:block}#dj-mini:focus-visible{outline:2px solid #fff}
-    #dj-quadro{position:fixed;border:0;background:#000;z-index:3;color-scheme:dark}`;
+    .dj-quadro{position:fixed;border:0;background:var(--dj-fundo,#000);z-index:3;color-scheme:dark}`;
   document.head.append(estilo);
 
   const medir = () => {
@@ -60,15 +68,20 @@ function menu() {
   };
   const abrir = (v) => {
     aberto = v;
+    if (quadro) quadro.style.display = "none";
+    // a retrospectiva é uma história com relógio: sai da memória ao fechar e começa do início ao abrir
+    if (v !== "retro") { quadros.retro?.remove(); delete quadros.retro; }
+    quadro = quadros[v] || null;
     if (v && !quadro) {
-      quadro = document.createElement("iframe");
-      quadro.id = "dj-quadro"; quadro.title = "DJ"; if (url) quadro.src = url;
+      quadro = quadros[v] = document.createElement("iframe");
+      quadro.className = "dj-quadro"; quadro.title = v === "retro" ? "Retrospectiva" : "DJ"; if (url) quadro.src = endereco(v);
+      const eu = quadro; eu.onload = () => vestirQuadro(eu);
       quadro.allow = "local-network-access; loopback-network";
       document.body.append(quadro);
     }
-    if (quadro) quadro.style.display = v ? "block" : "none";
-    document.querySelectorAll(".dj-abre").forEach((b) => b.classList.toggle("on", v));
-    document.documentElement.classList.toggle("dj-on", v);
+    if (quadro) quadro.style.display = "block";
+    document.querySelectorAll(".dj-abre").forEach((b) => b.classList.toggle("on", b.dataset.abre === v));
+    document.documentElement.classList.toggle("dj-on", !!v);
     medir();
   };
   const desenho = (d) => {
@@ -77,10 +90,10 @@ function menu() {
     for (const [k, v] of Object.entries({ d, fill: "none", stroke: "currentColor", "stroke-width": 2, "stroke-linecap": "round", "stroke-linejoin": "round" })) p.setAttribute(k, v);
     s.append(p); return s;
   };
-  const botao = (mini, nome, d, classe, ligado, f) => {
+  const botao = (mini, nome, d, classe, ligado, f, abre = "") => {
     const b = document.createElement("button");
     b.className = "dj-item " + classe + (mini ? " mini" : "") + (ligado ? " on" : "");
-    b.append(desenho(d), nome); b.onclick = (e) => { e.stopPropagation(); f(); };
+    b.dataset.abre = abre; b.append(desenho(d), nome); b.onclick = (e) => { e.stopPropagation(); f(); };
     return b;
   };
   const botaoMini = () => {
@@ -97,8 +110,9 @@ function menu() {
     for (const [sel, mini] of [["#guide-renderer", false], ["#mini-guide-renderer", true]]) {
       const itens = document.querySelector(sel + " ytmusic-guide-section-renderer #items");
       if (itens && !itens.querySelector(".dj-item")) itens.append(
-        botao(mini, "DJ", "M4 10v4M8 6v12M12 9v6M16 4v16M20 10v4", "dj-abre", aberto, () => abrir(!aberto)),
-        botao(mini, "Aparência", "M4 7h9M19 7h1M4 17h1M11 17h9M16 4.5v5M8 14.5v5", "ap-item", window.djAparencia?.aberta(), () => { abrir(false); window.djAparencia?.alternar(); }));
+        botao(mini, "DJ", "M4 10v4M8 6v12M12 9v6M16 4v16M20 10v4", "dj-abre", aberto === "dj", () => abrir(aberto === "dj" ? "" : "dj"), "dj"),
+        botao(mini, mini ? "Retrô" : "Retrospectiva", "M4 20V11M9.3 20V4M14.6 20v-6M20 20V8", "dj-abre", aberto === "retro", () => abrir(aberto === "retro" ? "" : "retro"), "retro"),
+        botao(mini, "Aparência", "M4 7h9M19 7h1M4 17h1M11 17h9M16 4.5v5M8 14.5v5", "ap-item", window.djAparencia?.aberta(), () => { abrir(""); window.djAparencia?.alternar(); }));
     }
     const direita = document.querySelector("ytmusic-player-bar .right-controls-buttons");
     if (direita && !direita.querySelector("#dj-mini")) { direita.prepend(botaoMini()); marcar(); }
@@ -107,7 +121,7 @@ function menu() {
   addEventListener("resize", medir);
   // Clicar em qualquer outro lugar da navegação volta para o YT Music.
   document.addEventListener("click", (e) => {
-    if (aberto && e.target.closest?.("ytmusic-guide-entry-renderer, ytmusic-nav-bar a, ytmusic-search-box, .toggle-player-page-button, ytmusic-player-bar .thumbnail-image-wrapper, ytmusic-player-bar .content-info-wrapper")) abrir(false);
+    if (aberto && e.target.closest?.("ytmusic-guide-entry-renderer, ytmusic-nav-bar a, ytmusic-search-box, .toggle-player-page-button, ytmusic-player-bar .thumbnail-image-wrapper, ytmusic-player-bar .content-info-wrapper")) abrir("");
   }, true);
 }
 
