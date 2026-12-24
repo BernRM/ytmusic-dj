@@ -21,6 +21,7 @@ if (Get-Process 'YouTube Music' -ErrorAction Ignore) {
 }
 
 if (-not (Test-Path "$app\YouTube Music.exe")) {
+    if (-not (Get-Command git -ErrorAction Ignore)) { Invoke-Checked 'Git (o Scoop precisa dele)' { scoop install git } }
     if (-not (Test-Path "$HOME\scoop\buckets\extras")) { Invoke-Checked 'Lista de programas extras' { scoop bucket add extras } }
     Invoke-Checked "YT Music $versao" { scoop install "extras/pear-desktop@$versao" }
 }

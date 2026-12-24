@@ -26,7 +26,7 @@ Deixa o YouTube Music do PC com cara e recursos de Spotify. É uma camada por ci
 ## Instalar
 
 1. Instale o [Scoop](https://scoop.sh), se ainda não tiver.
-2. Baixe este repositório para uma pasta que não vá mudar de lugar.
+2. Clique em **Code > Download ZIP** aqui no GitHub e extraia numa pasta que não vá mudar de lugar. Abra o PowerShell nessa pasta.
 3. Rode:
 
    ```powershell
