@@ -6,6 +6,8 @@ Para trabalhar com Git, clone o repositório e rode `instalar.ps1` nessa pasta. 
 
 ## Arquivos
 
+Tudo dentro de `app`, menos o `instalar.ps1`.
+
 | Arquivo | Para quê |
 | --- | --- |
 | `pear-dj.mjs` | Entra no app: menu, vinil, letra, barra, transição e som |
@@ -30,14 +32,14 @@ Cada parte testa a si mesma, sem tocar nos seus dados:
 
 ```powershell
 $py = ".venv\Scripts\python.exe"
-foreach ($t in "dj", "retro", "momento", "partida", "estante", "jogos", "teste_painel") { & $py -X utf8 "$t.py" }
-& $py -X utf8 configurar.py --teste
-& $py -X utf8 atualizar.py --teste
+foreach ($t in "dj", "retro", "momento", "partida", "estante", "jogos", "teste_painel") { & $py -X utf8 "app\$t.py" }
+& $py -X utf8 app\configurar.py --teste
+& $py -X utf8 app\atualizar.py --teste
 ```
 
 ## Publicar uma versão
 
-1. Mude o número em `versao.txt` e escreva o que mudou em `NOVIDADES.md`.
+1. Mude o número em `app/versao.txt` e escreva o que mudou em `docs/NOVIDADES.md`.
 2. Faça o commit e envie.
 3. Publique com a etiqueta igual ao número: `gh release create v1.1 --title "1.1" --notes "- o que mudou"`.
 

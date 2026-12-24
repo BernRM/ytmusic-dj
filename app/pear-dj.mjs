@@ -18,7 +18,7 @@ const marca = path.join(process.env.APPDATA, "YTMusic DJ", "painel.url");
 export default async function ({ window: janela }) {
   prepararMini(janela);
   await rm(marca, { force: true });
-  spawn(path.join(pasta, ".venv/Scripts/pythonw.exe"), [path.join(pasta, "painel.py"), "--embutido", String(process.pid)],
+  spawn(path.join(pasta, "../.venv/Scripts/pythonw.exe"), [path.join(pasta, "painel.py"), "--embutido", String(process.pid)],
     { cwd: pasta, stdio: "ignore", windowsHide: true }).on("error", (e) => console.error("DJ:", e));
 
   // pelo mainFrame, porque webContents.executeJavaScript espera a página terminar de carregar

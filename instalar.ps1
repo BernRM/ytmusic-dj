@@ -30,7 +30,7 @@ if (-not (Get-Command python -ErrorAction Ignore) -or -not (python --version 2>$
 
 $py = "$PSScriptRoot\.venv\Scripts\python.exe"
 if (-not (Test-Path $py)) { Invoke-Checked 'Ambiente do DJ' { python -m venv "$PSScriptRoot\.venv" } }
-Invoke-Checked 'Voz do DJ' { & $py -m pip install --quiet --disable-pip-version-check -r "$PSScriptRoot\requirements.txt" }
+Invoke-Checked 'Voz do DJ' { & $py -m pip install --quiet --disable-pip-version-check -r "$PSScriptRoot\app\requirements.txt" }
 
 if (-not (Test-Path $config)) {
     Write-Host '-> Abrindo o YT Music pela primeira vez para criar a configuração' -ForegroundColor Cyan
@@ -41,8 +41,8 @@ if (-not (Test-Path $config)) {
     Get-Process 'YouTube Music' -ErrorAction Ignore | Stop-Process -Force
     if (-not (Test-Path $config)) { throw 'O YT Music não criou a configuração.' }
 }
-Invoke-Checked 'Configuração' { & $py -X utf8 "$PSScriptRoot\configurar.py" }
-Invoke-Checked 'DJ, vinil e transições' { & $py -X utf8 "$PSScriptRoot\aplicar-mods.py" }
+Invoke-Checked 'Configuração' { & $py -X utf8 "$PSScriptRoot\app\configurar.py" }
+Invoke-Checked 'DJ, vinil e transições' { & $py -X utf8 "$PSScriptRoot\app\aplicar-mods.py" }
 
 Start-Process "$app\YouTube Music.exe"
 Write-Host "`nPronto! Falta só o que depende de você:" -ForegroundColor Green

@@ -3,10 +3,10 @@ python atualizar.py --teste    confere a lógica numa pasta temporária, sem toc
 import ctypes, io, json, os, pathlib, re, shutil, subprocess, sys, tempfile, time, urllib.error, urllib.request, zipfile
 
 REPO = "BernRM/ytmusic-dj"
-AQUI = pathlib.Path(__file__).resolve().parent
+AQUI = pathlib.Path(__file__).resolve().parent.parent  # a pasta do projeto; o código fica em app
 DADOS = pathlib.Path(os.environ["APPDATA"]) / "YTMusic DJ"
 APP = pathlib.Path.home() / "scoop/apps/pear-desktop/current/YouTube Music.exe"
-PRECISA = ("pear-dj.mjs", "painel.py", "dj.py", "atualizar.py", "configurar.py", "aplicar-mods.py", "requirements.txt", "versao.txt")
+PRECISA = tuple("app/" + f for f in ("pear-dj.mjs", "painel.py", "dj.py", "atualizar.py", "configurar.py", "aplicar-mods.py", "requirements.txt", "versao.txt"))
 SEM_JANELA = 0x08000000
 
 
@@ -19,7 +19,7 @@ def numero(v):
 
 
 def versao(pasta=AQUI):
-    return (pasta / "versao.txt").read_text().strip()
+    return (pasta / "app/versao.txt").read_text().strip()
 
 
 def pegar(url, limite=20_000_000):
@@ -58,7 +58,7 @@ def baixar(nova, baixa=pegar, pasta=AQUI, dados=DADOS):
     raiz = next(p for p in destino.iterdir() if p.is_dir())
     if any(not (raiz / f).is_file() for f in PRECISA) or versao(raiz) != nova:
         raise RuntimeError("A atualização veio incompleta. Tente de novo mais tarde.")
-    for p in raiz.glob("*.py"):
+    for p in raiz.glob("app/*.py"):
         compile(p.read_text(encoding="utf-8-sig"), p.name, "exec")
     return raiz
 
@@ -83,9 +83,9 @@ def trocar(raiz, pasta=AQUI, dados=DADOS, rodar=rodar):
             (pasta / f).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(raiz / f, pasta / f)
         nomes = {f.as_posix() for f in mudou}
-        if "requirements.txt" in nomes:
-            rodar(pasta, "-m", "pip", "install", "--quiet", "--disable-pip-version-check", "-r", "requirements.txt")
-        for f in ("configurar.py", "aplicar-mods.py"):
+        if "app/requirements.txt" in nomes:
+            rodar(pasta, "-m", "pip", "install", "--quiet", "--disable-pip-version-check", "-r", "app/requirements.txt")
+        for f in ("app/configurar.py", "app/aplicar-mods.py"):
             if f in nomes:
                 rodar(pasta, f)
     except Exception:
@@ -107,7 +107,7 @@ def esperar(pid, segundos=60):
 
 def comecar(raiz, pid):
     """Deixa o instalador esperando o app fechar."""
-    subprocess.Popen([sys.executable, "-X", "utf8", str(AQUI / "atualizar.py"), "--instalar", str(raiz), str(pid)], cwd=AQUI,
+    subprocess.Popen([sys.executable, "-X", "utf8", str(AQUI / "app/atualizar.py"), "--instalar", str(raiz), str(pid)], cwd=AQUI,
                      stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=SEM_JANELA | 0x200)
 
 
@@ -148,14 +148,14 @@ def teste():
     with tempfile.TemporaryDirectory() as d:
         d = pathlib.Path(d)
         pasta, dados = d / "app", d / "dados"
-        pasta.mkdir(); dados.mkdir()
+        (pasta / "app").mkdir(parents=True); dados.mkdir()
         for f in PRECISA:
-            (pasta / f).write_text("1.0" if f == "versao.txt" else "x = 1")
+            (pasta / f).write_text("1.0" if f == "app/versao.txt" else "x = 1")
         (pasta / "meu.txt").write_text("não mexe")
         def pacote(v, **extra):
             b = io.BytesIO()
             with zipfile.ZipFile(b, "w") as z:
-                for f, t in {**dict.fromkeys(PRECISA, "x = 1"), "versao.txt": v, **{k.replace("__", "."): t for k, t in extra.items()}}.items():
+                for f, t in {**dict.fromkeys(PRECISA, "x = 1"), "app/versao.txt": v, **{"app/" + k.replace("__", "."): t for k, t in extra.items()}}.items():
                     z.writestr(f"ytmusic-dj-{v}/{f}", t)
             return b.getvalue()
         api = lambda v: lambda url: json.dumps({"tag_name": v, "body": "- oi"}).encode()
@@ -170,14 +170,14 @@ def teste():
             raise AssertionError("aceitou pacote ruim")
         feito = []
         mudou = trocar(raiz, pasta, dados, lambda *a: feito.append(a))
-        assert {f.as_posix() for f in mudou} == {"versao.txt", "novo.py", "dj.py"} and not feito
+        assert {f.as_posix() for f in mudou} == {"app/versao.txt", "app/novo.py", "app/dj.py"} and not feito
         assert versao(pasta) == "1.1" and (pasta / "meu.txt").exists()
         # falha no meio: volta tudo, e o app abre mesmo assim
         raiz = baixar("1.2", lambda url: pacote("1.2", configurar__py="x = 3", extra__py="z = 1"), pasta, dados)
         def quebra(*a): raise OSError("teste")
         p = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(1)"])
         instalar(raiz, p.pid, pasta, dados, (sys.executable, "-c", f"open({str(d / 'abriu')!r}, 'w')"), quebra)
-        assert p.poll() is not None and versao(pasta) == "1.1" and (pasta / "configurar.py").read_text() == "x = 1" and not (pasta / "extra.py").exists()
+        assert p.poll() is not None and versao(pasta) == "1.1" and (pasta / "app/configurar.py").read_text() == "x = 1" and not (pasta / "app/extra.py").exists()
         assert "falhou" in recado(dados) and recado(dados) == ""
         for _ in range(50):
             if (d / "abriu").exists():

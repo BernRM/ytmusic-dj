@@ -13,7 +13,7 @@
   <a href="#o-modo-cs2">CS2</a> &nbsp;&nbsp;
   <a href="#do-seu-jeito">Temas</a> &nbsp;&nbsp;
   <a href="#perguntas">Perguntas</a> &nbsp;&nbsp;
-  <a href="NOVIDADES.md">Novidades</a>
+  <a href="docs/NOVIDADES.md">Novidades</a>
 </p>
 
 <table>
@@ -173,7 +173,7 @@ flowchart LR
   P --> V["Vinil, estante,<br>temas e transições"]
 ```
 
-É uma camada por cima do [Pear Desktop](https://github.com/pear-devs/pear-desktop), um app aberto para o YouTube Music. O motor só atende o seu próprio PC. Quer mexer no código? Comece por [CONTRIBUTING.md](CONTRIBUTING.md).
+É uma camada por cima do [Pear Desktop](https://github.com/pear-devs/pear-desktop), um app aberto para o YouTube Music. O motor só atende o seu próprio PC. Quer mexer no código? Comece por [este guia](.github/CONTRIBUTING.md).
 
 ## Ajudar
 
