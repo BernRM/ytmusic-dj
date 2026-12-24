@@ -1,0 +1,10 @@
+name: Tenho uma ideia
+description: Algo que deixaria o app mais legal
+labels: [enhancement]
+body:
+  - type: textarea
+    id: ideia
+    attributes:
+      label: Qual é a ideia?
+      description: Conte como você usaria no dia a dia.
+    validations: { required: true }

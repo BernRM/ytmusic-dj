@@ -66,14 +66,15 @@ function vestir(caixa,x){const l=caixa.querySelector(".luva");if(!valido(x.capa)
 const conjunto=x=>el("span","capa",el("span","disco n"+x.nivel),el("span","luva"));
 
 function abrir(x){
-  const mesa=el("div","mesa",conjunto(x)),tocar=el("button","forte","Tocar este disco"),fechar=el("button","","Fechar"),h=el("h2","",x.nome);h.id="dn";vestir(mesa,x);
+  const mesa=el("div","mesa",conjunto(x)),inteiro=el("button","forte","Ouvir o disco inteiro"),tocar=el("button","","Só as que eu ouço"),fechar=el("button","","Fechar"),h=el("h2","",x.nome);h.id="dn";vestir(mesa,x);
   const alvo=R.niveis[x.nivel+1],b=el("i");if(alvo)b.style.width=x.vezes/alvo*100+"%";const barra=alvo?el("div","barra",b):null;
   const desde=new Date(x.desde*1000).toLocaleDateString("pt-BR",{day:"numeric",month:"long",year:"numeric"});
   tocar.onclick=async()=>{tocar.disabled=true;tocar.textContent="Montando a fila...";let ok=false;try{ok=(await fetch("/cmd",{method:"POST",headers:{"X-Chave":K},body:JSON.stringify({cmd:"disco",arg:x.id})})).ok}catch{}tocar.textContent=ok?"Já vai começar":"O DJ não respondeu"};
   fechar.onclick=()=>d.close();
+  inteiro.hidden=parent===window;inteiro.onclick=()=>{d.close();parent.postMessage({disco:{artista:x.artista,nome:x.nome,faixa:x.faixas[0][0]}},"https://music.youtube.com")};
   d.replaceChildren(el("div","ficha",mesa,el("div","texto",h,el("div","a",x.artista),el("div","v",`${NOMES[x.nivel]}. Você ouviu ${vz(x.vezes)} desde ${desde}.`),barra,el("small","",alvo?`${x.falta===1?"Falta 1 escuta":`Faltam ${x.falta} escutas`} para ${VIRA[x.nivel+1]}.`:"Chegou no nível mais alto."),
-    el("ol","",...x.faixas.slice(0,5).map(([t,n])=>el("li","",el("span","",t),el("span","",n)))),el("div","acoes",tocar,fechar))));
-  d.showModal();tocar.focus({focusVisible:false});
+    el("ol","",...x.faixas.slice(0,5).map(([t,n])=>el("li","",el("span","",t),el("span","",n)))),el("div","acoes",inteiro,tocar,fechar))));
+  d.showModal();(inteiro.hidden?tocar:inteiro).focus({focusVisible:false});
 }
 d.onclick=e=>{if(e.target===d)d.close()};
 

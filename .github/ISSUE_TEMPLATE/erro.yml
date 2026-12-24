@@ -1,0 +1,28 @@
+name: Algo deu errado
+description: Conte o que aconteceu para dar para consertar
+labels: [bug]
+body:
+  - type: textarea
+    id: oque
+    attributes:
+      label: O que aconteceu?
+      description: O que você fez, o que esperava e o que veio no lugar. Se der, cole um print.
+    validations: { required: true }
+  - type: dropdown
+    id: parte
+    attributes:
+      label: Em qual parte?
+      options: [Instalação, Vinil, Modo álbum, DJ, Estante ou retrospectiva, CS2 ou outro jogo, Aparência, Atualização, Outra]
+    validations: { required: true }
+  - type: input
+    id: versao
+    attributes:
+      label: Versão
+      description: Aparece em Aparência > Procurar atualização.
+      placeholder: "1.0"
+  - type: textarea
+    id: mensagem
+    attributes:
+      label: Mensagem de erro
+      description: Se apareceu alguma, cole aqui. Confira antes se não tem senha ou dado pessoal.
+      render: text

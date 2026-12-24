@@ -1,13 +1,16 @@
 // Carregado pelo YT Music (Pear Desktop): liga o motor do DJ e põe o painel dentro do app.
+import { app } from "electron";
 import { spawn } from "node:child_process";
 import { readFile, rm } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { ajustes, aparencia } from "./aparencia.mjs";
 import { cartao } from "./cartao.mjs";
+import { disco } from "./disco.mjs";
 import { inicio } from "./inicio.mjs";
 import { kit } from "./kit.mjs";
 import { prepararMini } from "./mini.mjs";
+import { novidade } from "./novidade.mjs";
 
 const pasta = path.dirname(fileURLToPath(import.meta.url));
 const marca = path.join(process.env.APPDATA, "YTMusic DJ", "painel.url");
@@ -22,7 +25,7 @@ export default async function ({ window: janela }) {
   const rodar = async (f, ...a) => janela.webContents.mainFrame.executeJavaScript(`(${f})(${a.map((x) => JSON.stringify(x)).join()})`).catch((e) => console.error(`DJ (${f.name}):`, e));
   const cedo = () => { rodar(ajustes); rodar(mistura); };  // cedo, para já pegar o áudio da primeira música
   const colocar = async () => {
-    cedo(); rodar(ponte); rodar(vinil); rodar(aparencia); rodar(cartao); rodar(kit); rodar(menu); rodar(inicio);
+    cedo(); rodar(ponte); rodar(disco); rodar(vinil); rodar(aparencia); rodar(cartao); rodar(kit); rodar(novidade); rodar(menu); rodar(inicio);
     for (let i = 0; i < 60; i++) {
       const url = await readFile(marca, "utf8").catch(() => "");
       if (url) { rodar((u) => window.djMenu?.ligar(u), url + "&app=1"); return atender(url); }
@@ -39,8 +42,10 @@ export default async function ({ window: janela }) {
       if (!p) return;  // a página recarregou
       let r = null;
       try {
-        if (p.cmd === "resumo") r = await (await fetch(origin + "/resumo", { headers: h, signal: AbortSignal.timeout(5000) })).json();
-        else if (["radio", "parar"].includes(p.cmd) || (p.cmd === "clima" && p.arg === "agora")) r = (await fetch(origin + "/cmd", { method: "POST", headers: h, body: JSON.stringify({ cmd: p.cmd, arg: p.arg }), signal: AbortSignal.timeout(5000) })).ok;
+        const ler = async (rota) => (await fetch(origin + rota, { headers: h, signal: AbortSignal.timeout(5000) })).json();
+        if (["resumo", "partida"].includes(p.cmd)) r = await ler("/" + p.cmd);
+        else if (p.cmd === "reiniciar") { if ((await ler("/resumo")).atualizacao.estado === "pronto") { setTimeout(() => app.exit(0), 4000); app.quit(); } }  // o instalador espera fechar
+        else if (["radio", "parar", "procurar", "atualizar"].includes(p.cmd) || (p.cmd === "clima" && p.arg === "agora")) r = (await fetch(origin + "/cmd", { method: "POST", headers: h, body: JSON.stringify({ cmd: p.cmd, arg: p.arg }), signal: AbortSignal.timeout(5000) })).ok;
       } catch (e) { console.error("DJ (ponte):", e.name); }
       rodar((id, x) => window.djPonte.responder(id, x), p.id, r);
     }
@@ -86,7 +91,7 @@ function menu() {
   };
   const vestirTodos = () => Object.values(quadros).forEach(vestirQuadro);
   addEventListener("dj-ajuste", () => setTimeout(vestirTodos)); document.addEventListener("dj-capa", vestirTodos);
-  window.djMenu = { ligar(u) { url = u; for (const n in quadros) quadros[n].src = endereco(n); } };
+  window.djMenu = { ligar(u) { url = u; setTimeout(conferir, 9000); for (const n in quadros) quadros[n].src = endereco(n); } };
   const estilo = document.createElement("style");
   estilo.textContent = `
     .dj-item{display:flex;align-items:center;gap:20px;width:100%;height:48px;margin:0;padding:0 16px;border:0;border-radius:6px;background:none;color:#fff;font:500 16px "Segoe UI Variable Text","Segoe UI",sans-serif;cursor:pointer;text-align:left}
@@ -101,12 +106,18 @@ function menu() {
     #dj-radio.busca svg{animation:dj-pisca 1s ease-in-out infinite alternate}@keyframes dj-pisca{to{opacity:.3}}
     #dj-aviso{position:fixed;left:24px;z-index:5;display:flex;align-items:center;gap:14px;max-width:420px;padding:12px 20px 12px 12px;border-radius:99px;background:var(--dj-topo,#282828);color:#fff;font:600 15px/1.35 "Segoe UI Variable Text","Segoe UI",sans-serif;box-shadow:0 12px 40px #000a;translate:0 24px;opacity:0;visibility:hidden;transition:translate .35s cubic-bezier(.2,.8,.3,1),opacity .35s,visibility .35s}
     #dj-aviso.on{translate:0 0;opacity:1;visibility:visible}
+    #dj-aviso button{flex:none;border:0;border-radius:99px;padding:8px 16px;background:var(--dj-cor,#1ed760);color:#111;font:inherit;cursor:pointer}#dj-aviso button:focus-visible{outline:2px solid #fff;outline-offset:2px}#dj-aviso button[hidden]{display:none}
+    .dj-nova{color:var(--dj-cor,#1ed760)}
     #dj-aviso i{flex:none;width:36px;height:36px;border-radius:50%;background:radial-gradient(circle,#ddd 0 6%,var(--dj-cor,#1ed760) 7% 36%,#0b0b0b 37% 50%,#2a2a2a 51% 54%,#0b0b0b 55% 66%,#2a2a2a 67% 70%,#0b0b0b 71%)}#dj-aviso.marco.on i{animation:vn-gira 2.4s linear infinite}
     @media(prefers-reduced-motion:reduce){#dj-aviso,#dj-aviso i,#dj-radio svg{transition:none!important;animation:none!important}}
     .dj-quadro{position:fixed;border:0;background:var(--dj-fundo,#000);z-index:3;color-scheme:dark}`;
   document.head.append(estilo);
 
-  addEventListener("message", (e) => { if (url && e.origin === new URL(url).origin && e.data === "kit") window.djKit?.abrir(); });  // botão no painel do DJ
+  addEventListener("message", (e) => { if (url && e.origin === new URL(url).origin && e.data) receber(e.data); });
+  const receber = (x) => {  // botões no painel do DJ e na estante
+    if (x === "kit") window.djKit?.abrir(); else if (x === "placar") window.djCartao?.abrir("jogo");
+    else if (typeof x.disco?.nome === "string") { abrir(""); window.djDisco?.tocar({ artista: String(x.disco.artista), nome: x.disco.nome, faixa: String(x.disco.faixa) }); }
+  };
   const medir = () => {
     if (!aberto) return;
     const r = (s) => document.querySelector(s)?.getBoundingClientRect();
@@ -154,16 +165,17 @@ function menu() {
     return b;
   };
   // ----- rádio da música e avisos -----
-  const aviso = document.createElement("div"), avisoTexto = document.createElement("span");
-  aviso.id = "dj-aviso"; aviso.setAttribute("role", "status"); aviso.append(document.createElement("i"), avisoTexto); document.body.append(aviso);
+  const aviso = document.createElement("div"), avisoTexto = document.createElement("span"), avisoBotao = document.createElement("button");
+  aviso.id = "dj-aviso"; aviso.setAttribute("role", "status"); aviso.append(document.createElement("i"), avisoTexto, avisoBotao); document.body.append(aviso);
   let some = 0;
-  const avisar = (texto, marco = false) => {
+  const avisar = window.djAviso = (texto, marco = false, acao = null) => {  // acao: [nome, função]
     const b = document.querySelector("ytmusic-player-bar")?.getBoundingClientRect();
     aviso.style.bottom = innerHeight - (b?.height && b.top < innerHeight ? b.top : innerHeight) + 20 + "px";
     avisoTexto.textContent = texto; aviso.classList.toggle("marco", marco); aviso.classList.add("on");
-    clearTimeout(some); some = setTimeout(() => aviso.classList.remove("on"), marco ? 9000 : 5000);
+    avisoBotao.hidden = !acao; avisoBotao.textContent = acao?.[0] || ""; avisoBotao.onclick = (e) => { e.stopPropagation(); aviso.classList.remove("on"); acao?.[1](); };
+    clearTimeout(some); some = setTimeout(() => aviso.classList.remove("on"), acao ? 14000 : marco ? 9000 : 5000);
   };
-  let naRadio = false, buscando = false, marcoVisto = null, partidaVista = null;
+  let naRadio = false, buscando = false, marcoVisto = null, partidaVista = null, nova = "", contou = false;
   const pintarRadio = () => {
     const b = document.querySelector("#dj-radio"); if (!b) return;
     b.classList.toggle("on", naRadio || buscando); b.classList.toggle("busca", buscando); b.setAttribute("aria-pressed", naRadio);
@@ -175,8 +187,9 @@ function menu() {
     if (marcoVisto === null) marcoVisto = r.marco.n;  // recarregar a página não repete o aviso
     if (r.marco.n > marcoVisto) { marcoVisto = r.marco.n; avisar(r.marco.texto, true); }
     partidaVista ??= r.partida.n;
-    if (r.partida.n > partidaVista && document.hasFocus()) { partidaVista = r.partida.n; avisar(r.partida.texto, true); }  // espera você sair do jogo para mostrar
-    pintarRadio(); return r;
+    if (r.partida.n > partidaVista && document.hasFocus()) { partidaVista = r.partida.n; avisar(r.partida.texto, true, ["Ver cartão", () => window.djCartao?.abrir("jogo")]); }  // espera você sair do jogo para mostrar
+    if (r.atualizacao.feito && !contou) { contou = true; avisar(r.atualizacao.feito, true); }
+    nova = r.atualizacao.nova; pintarRadio(); return r;
   };
   const botaoRadio = () => {
     const b = document.createElement("button"); b.id = "dj-radio"; b.setAttribute("aria-label", "Rádio desta música");
@@ -209,6 +222,10 @@ function menu() {
         botao(mini, "Estante", "M4 4v16M8 4v16M12 4v16M15.5 5l4.5 14.6", "dj-abre", aberto === "estante", () => abrir(aberto === "estante" ? "" : "estante"), "estante"),
         botao(mini, mini ? "Retrô" : "Retrospectiva", "M4 20V11M9.3 20V4M14.6 20v-6M20 20V8", "dj-abre", aberto === "retro", () => abrir(aberto === "retro" ? "" : "retro"), "retro"),
         botao(mini, "Aparência", "M4 7h9M19 7h1M4 17h1M11 17h9M16 4.5v5M8 14.5v5", "ap-item", window.djAparencia?.aberta(), () => { abrir(""); window.djAparencia?.alternar(); }));
+    }
+    for (const it of document.querySelectorAll(".ap-item")) {  // só aparece quando há versão nova
+      const b = it.parentElement.querySelector(".dj-nova");
+      if (nova && !b) it.after(botao(it.classList.contains("mini"), "Atualizar", "M12 4v11M7 11l5 5 5-5M5 20h14", "dj-nova", false, () => window.djNovidade?.abrir())); else if (!nova) b?.remove();
     }
     const direita = document.querySelector("ytmusic-player-bar .right-controls-buttons");
     if (direita && !direita.querySelector("#dj-mini")) { direita.prepend(botaoRadio(), botaoMini()); marcar(); pintarRadio(); }
@@ -256,12 +273,20 @@ function vinil() {
     #vn-brilho{transition:opacity .35s}#vn.troca #vn-brilho{opacity:0}
     @keyframes vn-sai{0%{translate:0 0;scale:1;filter:drop-shadow(0 0 0 #0000)}30%{translate:0 0;scale:1.07;filter:drop-shadow(0 18px 16px #000a);animation-timing-function:cubic-bezier(.5,0,.8,.4)}to{translate:-135% -6%;scale:1.07;filter:drop-shadow(0 18px 16px #000a)}}
     @keyframes vn-entra{0%{translate:135% -6%;scale:1.07;filter:drop-shadow(0 18px 16px #000a);animation-timing-function:cubic-bezier(.2,.6,.3,1)}70%{translate:0 0;scale:1.07;filter:drop-shadow(0 18px 16px #000a);animation-timing-function:ease-in}to{translate:0 0;scale:1;filter:drop-shadow(0 0 0 #0000)}}
+    #vn-vira{position:absolute;inset:0}
+    #vn-lado{position:absolute;inset:0;display:none;place-content:center;justify-items:center;border-radius:50%;background:var(--dj-cor,#1ed760);color:#111;font-family:"Segoe UI Variable Display","Segoe UI",sans-serif;text-align:center;container-type:size}
+    #vn-lado b{font-size:30cqw;line-height:1;font-weight:800;translate:0 -32%}#vn-lado span{max-width:72cqw;font-size:8.5cqw;font-weight:650;line-height:1.15;translate:0 60%;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+    #vn.lado-b #vn-lado{display:grid}
+    #vn-album{position:absolute;left:12px;bottom:56px;max-width:calc(100% - 24px);box-sizing:border-box;padding:7px 14px;border-radius:99px;background:#000b;color:#fff;font:600 13px "Segoe UI Variable Text","Segoe UI",sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#vn-album:empty{display:none}
+    #vn.espera #vn-vira{animation:vn-convida 2.2s ease-in-out infinite}@keyframes vn-convida{0%,55%,100%{transform:perspective(1400px) rotateY(0) scale(1.03)}75%{transform:perspective(1400px) rotateY(-24deg) scale(1.05)}}
+    #vn.espera #vn-brilho,#vn.vira #vn-brilho{opacity:0}
     [data-vn-mao=disco],[data-vn-mao=disco] *{cursor:grab!important}[data-vn-mao=braco],[data-vn-mao=braco] *{cursor:pointer!important}[data-vn-mao=segura],[data-vn-mao=segura] *{cursor:grabbing!important}
     #vn.mao #vn-gira-braco{transition:none}
     #vn-tempo{position:absolute;left:45%;top:50%;translate:-50% -50%;padding:6px 14px;border-radius:99px;background:#000c;color:#fff;font:650 16px "Segoe UI Variable Text","Segoe UI",sans-serif;font-variant-numeric:tabular-nums;opacity:0;transition:opacity .15s}#vn.mao #vn-tempo{opacity:1}
     @keyframes vn-gira{to{transform:rotate(1turn)}}
-    #vn-botoes{position:absolute;right:12px;bottom:12px;z-index:3;display:flex;gap:8px;opacity:0;transition:opacity .15s}
-    ytmusic-player:hover #vn-botoes,#vn-botoes:focus-within{opacity:1}
+    #vn-botoes{position:absolute;right:12px;bottom:12px;z-index:3;display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;max-width:calc(100% - 24px);opacity:0;transition:opacity .15s}
+    ytmusic-player:hover #vn-botoes,#vn-botoes:focus-within,#vn-botoes.espera{opacity:1}
+    .vn-virar{background:var(--dj-cor,#1ed760)!important;color:#111!important}
     .vn-b{border:0;border-radius:99px;padding:8px 14px;background:#000b;color:#fff;font:600 13px "Segoe UI Variable Text","Segoe UI",sans-serif;cursor:pointer}
     .vn-b:hover{background:#000}.vn-b:focus-visible,#vt button:focus-visible{outline:2px solid #fff;outline-offset:2px}
 
@@ -304,7 +329,8 @@ function vinil() {
     @media(max-aspect-ratio:1/1){#vt.on,#vt.sem-letra{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);justify-items:center;gap:3vh}#vt-disco{justify-self:center;width:min(80vw,46vh)}#vt-info{height:100%;width:100%}}`;
 
   const vn = el("div", "vn"), cor = el("div", "vn-cor", vn), mesa = el("div", "vn-mesa", vn), prato = el("div", "vn-prato", mesa);
-  const disco = el("div", "vn-disco", prato), selo = el("div", "vn-selo", disco);
+  const vira = el("div", "vn-vira", prato), disco = el("div", "vn-disco", vira), selo = el("div", "vn-selo", disco);
+  const ladoB = el("div", "vn-lado", selo); el("b", "", ladoB).textContent = "B"; const ladoNome = el("span", "", ladoB), album = el("div", "vn-album", vn);
   el("div", "vn-brilho", prato);
   // Braço desenhado apontando para baixo; o giro leva a agulha do sulco externo ao interno.
   const s = svg("svg", { id: "vn-braco", viewBox: "0 0 100 100" }, mesa);
@@ -427,6 +453,8 @@ function vinil() {
   const botoes = el("div", "vn-botoes");
   const bEstilo = novoBotao(botoes, trocarEstilo);
   const bVinil = novoBotao(botoes, () => { A.mudar({ vinil: !A.v.vinil }); }, "vn-botao");
+  const bVirar = novoBotao(botoes, () => window.djVinil.virar()); bVirar.classList.add("vn-virar"); bVirar.textContent = "Virar o disco";
+  novoBotao(botoes, () => window.djDisco?.tocar()).textContent = "Ouvir o disco";
   novoBotao(botoes, () => window.djCartao?.abrir()).textContent = "Cartão da letra";
   novoBotao(botoes, () => abrirTela(), "vn-tela").textContent = "Tela cheia";
 
@@ -444,6 +472,7 @@ function vinil() {
   const andar = () => { ondaTela.p = busca.max > 0 ? busca.value / busca.max : 0; trilho.style.setProperty("--p", ondaTela.p * 100 + "%"); };
   busca.oninput = () => { arrastando = true; andar(); };
   busca.onchange = () => { arrastando = false; mp()?.seekTo(+busca.value, true); };
+  const bVirar2 = novoBotao(barra, () => window.djVinil.virar()); bVirar2.classList.add("vn-virar"); bVirar2.textContent = "Virar o disco";
   const bLetra = novoBotao(barra, () => { A.mudar({ letra: !A.v.letra }); });
   const bEstilo2 = novoBotao(barra, trocarEstilo);
   novoBotao(barra, () => window.djCartao?.abrir()).textContent = "Cartão";
@@ -546,6 +575,39 @@ function vinil() {
   let mao = null, giroMao = 0, erguida = false, angulo = -8;  // mao: o que você está segurando
   const virarBraco = (parte) => { braco.style.transform = `rotate(${angulo = parte === null ? -8 : 9.5 + 24 * Math.min(1, parte)}deg)`; };
 
+  // ----- virar do lado A para o B: com a mão, pelo botão ou sozinho -----
+  let lado = null, graus = 0, virando = false, foiB = false;
+  const inclinar = (g) => {  // passou da metade, o que se vê já é o outro lado
+    graus = g; const b = Math.abs(g) > 90;
+    vira.style.transform = g ? `perspective(1400px) rotateY(${b ? g - 180 * Math.sign(g) : g}deg) scale(${1.03 + .05 * Math.sin(Math.min(Math.PI, Math.abs(g) * Math.PI / 180))})` : "";
+    vn.classList.toggle("lado-b", b || foiB);
+  };
+  const girarAte = (fim) => new Promise((ok) => {
+    const de = graus, t0 = performance.now(), dur = CALMO.matches ? 0 : 250 + 4 * Math.abs(fim - de);
+    const quadro = (agora) => { const p = dur ? Math.min(1, Math.max(0, agora - t0) / dur) : 1; inclinar(de + (fim - de) * (p * p * (3 - 2 * p))); if (p < 1) requestAnimationFrame(quadro); else ok(); };
+    if (document.hidden) { inclinar(fim); ok(); } else requestAnimationFrame(quadro);
+  });
+  window.djVinil = {
+    aVista: () => vn.style.display !== "none" && vn.offsetWidth > 0 && !document.hidden,
+    async virar(sentido = -1) {
+      if (virando || !lado?.esperando) return;
+      virando = true; vn.classList.add("vira"); vn.classList.remove("espera");
+      await girarAte(180 * (Math.sign(graus) || sentido));
+      foiB = true; graus = 0; vira.style.transform = ""; vn.classList.remove("vira"); virando = false;
+      window.djDisco.seguir();
+    },
+  };
+  const pintarLado = () => {
+    lado = window.djDisco?.estado() || null;
+    const espera = !!lado?.esperando && !virando && mao?.tipo !== "virar";
+    if (!virando && mao?.tipo !== "virar") { foiB = lado?.lado === "B"; vn.classList.toggle("lado-b", foiB); }
+    vn.classList.toggle("espera", espera); botoes.classList.toggle("espera", !!lado?.esperando);
+    bVirar.style.display = bVirar2.style.display = lado?.esperando ? "" : "none";
+    ladoNome.textContent = lado?.nome || "";
+    album.textContent = !lado ? "" : lado.esperando ? `Acabou o lado A. Vire o disco (vira sozinho em ${lado.falta} s)` : `${lado.nome}${lado.lado ? ", lado " + lado.lado : ""}, faixa ${lado.faixa} de ${lado.de}`;
+  };
+  document.addEventListener("dj-lado", () => pintar());
+
   const pintarTela = (m, t, d, parado) => {
     const chave = chaveDe(m);
     if (titulo.textContent !== (m?.title || "")) { titulo.textContent = m?.title || ""; desde = Date.now(); }
@@ -586,15 +648,16 @@ function vinil() {
     bVinil.textContent = A.v.vinil ? "Ver capa" : "Ver vinil";
     bEstilo.style.display = A.v.vinil ? "" : "none"; bEstilo.textContent = ESTILOS[estiloDe()];
     const m = navigator.mediaSession.metadata, src = m?.artwork?.at(-1)?.src || "";
-    if (src && src !== capa) { const troca = mostra && !!capa; trocarDisco(src, troca); }
+    if (src && src !== capa) { const troca = mostra && !!capa && !lado; trocarDisco(src, troca); }
     if (!mostra) return;
+    pintarLado();
     vn.dataset.estilo = estiloDe();
     vn.style.height = h + "px";
     mesa.style.width = Math.min(w, h) + "px";
     const t = mp()?.getCurrentTime?.() || 0, d = mp()?.getDuration?.() || 0;
     if (!mao) {
       vn.classList.toggle("parado", parado); if (!parado) erguida = false;
-      virarBraco(trocando || erguida || (parado && t < 1) ? null : d ? t / d : 0);
+      virarBraco(trocando || erguida || lado?.esperando || (parado && t < 1) ? null : d ? t / d : 0);
     }
     if (aberta) pintarTela(m, t, d, parado);
   };
@@ -606,7 +669,8 @@ function vinil() {
   const emVolta = (a) => a - 2 * Math.PI * Math.round(a / (2 * Math.PI));
   const comecar = (e, tipo) => {
     const p = mp(), d = p?.getDuration?.() || 0;
-    if (e.button || trocando || mao || !d) return;
+    if (e.button || trocando || mao || virando || !d) return;
+    if (lado?.esperando) { if (tipo === "disco") { mao = { tipo: "virar", x: e.clientX, y: e.clientY }; vn.classList.remove("espera"); vn.classList.add("vira"); } return; }
     mao = { tipo, d, t: p.getCurrentTime(), x: e.clientX, y: e.clientY, mexeu: false, tocava: false, voltas: 0, ang: angulo, a: tipo === "disco" ? anguloDisco(e) : anguloBraco(e) };
     if (tipo === "braco") e.stopPropagation();
   };
@@ -627,6 +691,7 @@ function vinil() {
   };
   const mexer = (e) => {
     const m = mao; if (!m) return;
+    if (m.tipo === "virar") { m.mexeu = true; return inclinar(Math.max(-180, Math.min(180, (e.clientX - m.x) / prato.offsetWidth * 230))); }
     if (!m.mexeu) {
       if (Math.hypot(e.clientX - m.x, e.clientY - m.y) < 4) return;
       m.mexeu = true; m.tocava = document.querySelector("video")?.paused === false; m.t = mp().getCurrentTime(); m.inicio = m.t; mp().pauseVideo(); vn.classList.add("mao", "parado");
@@ -643,6 +708,11 @@ function vinil() {
   const acabar = (e) => {
     const m = mao, p = mp(); if (!m) return;
     mao = null; vn.classList.remove("mao");
+    if (m.tipo === "virar") {
+      if (m.mexeu) { engolir = true; setTimeout(() => { engolir = false; }, 50); }
+      if (Math.abs(graus) > 50) window.djVinil.virar(); else girarAte(0).then(() => { vn.classList.remove("vira"); pintar(); });
+      return;
+    }
     if (m.tipo === "disco") window.djSom?.soltar();
     if (m.mexeu || m.tipo === "braco") { engolir = true; setTimeout(() => { engolir = false; }, 50); }  // o clique que vem junto com o soltar não é um clique
     if (e.type === "pointerup" && m.tipo === "braco" && !m.mexeu) { const toca = document.querySelector("video")?.paused === false; erguida = toca; if (toca) p.pauseVideo(); else p.playVideo(); }
@@ -900,7 +970,7 @@ function mistura() {
     ultimo = { id, t, nivel: nivel?.alvo ?? 1, quando: performance.now(), vol: v.muted ? 0 : v.volume, tocando: !v.paused };
     somDoVinil(v);
     parado = v.paused ? parado + 1 : 0;
-    if (parado > 20) calar(.2);  // você pausou no meio da transição
+    if (parado > 20 && !window.djDisco?.estado()?.esperando) calar(.2);  // você pausou no meio da transição
     if (v.paused || !(d > 30)) return;
     preparar(id, t, d);
     const falta = d - t, bar = document.querySelector("ytmusic-player-bar");

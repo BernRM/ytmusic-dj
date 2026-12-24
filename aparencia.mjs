@@ -166,8 +166,10 @@ export function aparencia() {
       secao("Passagem entre músicas", el("div", { class: "rot" }, "Sobreposição no fim", valor), fim, mix, dicaFim, chave("pulo", "Suavizar também quando eu pulo")),
       secao("Som", grupo("Som", "seg", 4, ...Object.entries(SONS).map(([k, [n]]) => opcao("eq", k, "", n, n))), dicaSom,
         chave("nivelar", "Mesmo volume em todas", "Música baixa sobe, música estourada desce.")),
-      secao("Jogo", el("button", { class: "volta", onclick: () => window.djKit?.abrir() }, "Kit de MVP do CS2"), el("p", { class: "dica" }, "Escolha 10 segundos de uma música para tocar quando você for MVP.")),
+      secao("Jogo", el("button", { class: "volta", onclick: () => window.djKit?.abrir() }, "Kit de MVP do CS2"), el("p", { class: "dica" }, "Escolha 10 segundos de uma música para tocar quando você for MVP."),
+        el("button", { class: "volta", style: "margin-top:12px", onclick: () => window.djCartao?.abrir("jogo") }, "Cartão da última partida")),
       secao("Mini player", chave("mini", "Mostrar o mini player", "Janelinha por cima dos outros programas. Também tem um botão na barra de baixo.")),
+      secao("Versão", el("button", { class: "volta", onclick: () => window.djNovidade?.abrir(true) }, "Procurar atualização")),
       volta));
   document.body.append(painel);
 

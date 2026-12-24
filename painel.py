@@ -1,7 +1,7 @@
 """Painel do DJ: motor em segundo plano + página local aberta como janela de app."""
 import ctypes, datetime, hmac, json, os, pathlib, queue, secrets, subprocess, sys, threading, time, urllib.error, urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-import dj, estante, jogos, momento, partida, retro
+import atualizar, dj, estante, jogos, momento, partida, retro
 
 PORTA = 26540
 PASTA = pathlib.Path(__file__).parent
@@ -37,12 +37,14 @@ class Motor(threading.Thread):
         self.vol, self.jogos, self.em_acao = None, jogos.Jogos(), False
         self.fm, self.retros, self.trava_retro = None, {}, threading.Lock()
         self.momento, self.radio, self.marco, self.resumido = None, None, {"n": 0, "texto": ""}, (0, {})
+        self.nova = {"versao": atualizar.versao(), "nova": "", "notas": "", "estado": "", "erro": "", "feito": atualizar.recado()}
         self.partida, self.estante = partida.Partida(DADOS / "sorte.json"), None
         self.gosto, self.mapa, self.pulo_meu = dj.Gosto(DADOS / "gosto.json"), {}, False
         self.st["gosto"] = self.gosto.resumo()
 
     # ----- ciclo -----
     def run(self):
+        threading.Thread(target=self.vigiar_versao, daemon=True).start()
         while not self.conectar():
             time.sleep(5)
         self.vol = dj.Volume(self.pear, DADOS / "volume.json")
@@ -93,6 +95,31 @@ class Motor(threading.Thread):
         except Exception as e:
             self.st.update(ocupado="", erro=str(e) if isinstance(e, RuntimeError) else "Sem conexão. Tentando de novo...")
             return False
+
+    def vigiar_versao(self):
+        while True:
+            self.procurar_versao()
+            time.sleep(6 * 3600)
+
+    def procurar_versao(self):
+        if self.nova["estado"]:  # já está procurando ou baixando
+            return
+        self.nova.update(estado="procurando", erro="")
+        try:
+            self.nova.update(atualizar.procurar())
+        except Exception:
+            self.nova["erro"] = "Não consegui falar com o GitHub. Tente de novo mais tarde."
+        self.nova["estado"] = ""
+
+    def baixar_versao(self):
+        if not self.nova["nova"] or self.nova["estado"] or not PAI:
+            return
+        self.nova.update(estado="baixando", erro="")
+        try:
+            atualizar.comecar(atualizar.baixar(self.nova["nova"]), PAI)
+            self.nova["estado"] = "pronto"  # agora o app fecha, e quem espera por isso troca os arquivos
+        except Exception as e:
+            self.nova.update(estado="", erro=str(e) if isinstance(e, RuntimeError) else "Não consegui baixar a atualização. Nada foi mudado.")
 
     def vigiar_jogo(self):
         while True:
@@ -149,7 +176,7 @@ class Motor(threading.Thread):
                 self.st["musica"] = {k: m.get(k) for k in
                                      ("title", "artist", "imageSrc", "videoId", "isPaused", "songDuration", "elapsedSeconds")}
                 if m.get("title") and not m.get("isPaused"):
-                    self.partida.ouvindo(m.get("artist") or "", retro.limpar(m.get("artist") or "", m["title"]))
+                    self.partida.ouvindo(m.get("artist") or "", retro.limpar(m.get("artist") or "", m["title"]), m.get("videoId") or "")
                 self.st["sorte"] = self.partida.ranking()
                 self.aprender(m)
             except Exception:
@@ -200,7 +227,7 @@ class Motor(threading.Thread):
         if self.momento and time.time() - quando > 300:
             r = self.momento.resumo(datetime.datetime.now())
             self.resumido = time.time(), r
-        return {**r, "pronto": bool(self.cur), "marco": self.marco, "partida": self.partida.fim, **{k: self.st[k] for k in ("dj", "clima", "ocupado", "erro")}}
+        return {**r, "pronto": bool(self.cur), "marco": self.marco, "partida": self.partida.fim, "atualizacao": self.nova, **{k: self.st[k] for k in ("dj", "clima", "ocupado", "erro")}}
 
     def novo_bloco(self, tipo=None):
         if self.radio and self.bloco_radio(6):
@@ -337,6 +364,8 @@ class Motor(threading.Thread):
             self.st["modojogo"] = bool(arg)
         elif cmd == "nivel":
             self.st["nivel"] = max(5, min(100, int(arg)))
+        elif cmd in ("procurar", "atualizar"):
+            threading.Thread(target=self.procurar_versao if cmd == "procurar" else self.baixar_versao, daemon=True).start()
         elif cmd == "zerar":
             self.gosto.zerar()
             self.st["gosto"] = self.gosto.resumo()
@@ -391,6 +420,8 @@ class Web(BaseHTTPRequestHandler):
         if rota == "/mvp":  # segura a resposta até sair um MVP
             visto = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query).get("n", ["0"])[0]
             return self.responder(200, json.dumps(motor.partida.esperar_mvp(int(visto) if visto.isdecimal() else 0)).encode(), "application/json")
+        if rota == "/partida":
+            return self.responder(200, json.dumps(motor.partida.cartao).encode(), "application/json")
         if rota == "/estante/dados":
             try:
                 codigo, r = 200, motor.ver_estante()

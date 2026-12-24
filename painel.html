@@ -93,7 +93,7 @@ footer{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) minmax(
   <h2 style="margin-top:28px">Modo jogo</h2>
   <div class="linha" style="align-items:center"><button class="chip" id="mj"></button><input id="nv" type="range" min="5" max="100" aria-label="Volume da música durante o jogo"><span id="nvt" class="sub"></span></div>
   <p class="sub" id="je" style="margin-top:8px"></p>
-  <button class="chip" id="kit" style="margin-top:12px" hidden>Kit de MVP</button>
+  <button class="chip" id="kit" style="margin-top:12px" hidden>Kit de MVP</button> <button class="chip" id="placar" style="margin-top:12px" hidden>Cartão da última partida</button>
   <div id="sorte" hidden><h2 style="margin-top:28px">Música da sorte</h2><p class="sub" id="su"></p><ol id="sr" style="margin-top:8px"></ol></div>
   <h2 style="margin-top:28px">Aprendendo com você</h2><p class="sub" id="ap"></p><button class="chip" id="zerar" style="margin-top:10px" hidden>Zerar</button>
   <div class="topo"><h2>Mais ouvidos</h2><div class="abas"><button data-r="mes" class="sel">Mês</button><button data-r="ano">Ano</button></div></div>
@@ -135,7 +135,7 @@ function pintar(){
   $("mj").textContent=S.modojogo?"Ligado":"Desligado";$("mj").classList.toggle("sel",S.modojogo);
   if(document.activeElement!==$("nv")){$("nv").value=S.nivel;$("nvt").textContent=S.nivel+"%"}
   $("je").textContent=S.jogo||"A música abaixa no CS2, LoL, Valorant e Deadlock.";
-  if(mudou("sorte",S.sorte)){const x=S.sorte||{},t=x.top||[];$("sorte").hidden=!t.length&&!x.ultima;$("su").textContent=x.ultima||"Rounds ganhos com cada música tocando.";lista($("sr"),t.map(m=>[m.t+", "+m.a,m.g+" de "+m.n]))}
+  if(mudou("sorte",S.sorte)){const x=S.sorte||{},t=x.top||[];$("placar").hidden=!x.cartao||parent===window;$("sorte").hidden=!t.length&&!x.ultima;$("su").textContent=x.ultima||"Rounds ganhos com cada música tocando.";lista($("sr"),t.map(m=>[m.t+", "+m.a,m.g+" de "+m.n]))}
   const g=S.gosto||{},c=g.curte||[],v=g.evita||[];$("zerar").hidden=!(c.length||v.length);
   $("ap").textContent=c.length||v.length?[c.length&&"Mais: "+c.join(", ")+".",v.length&&"Menos: "+v.join(", ")+"."].filter(Boolean).join(" "):"Pule, curta ou ouça até o fim, e o DJ vai se ajustando.";
   $("mt").textContent=m.title||"Nada tocando";$("ma").textContent=m.artist||"";
@@ -151,7 +151,7 @@ document.querySelectorAll("[data-c]").forEach(b=>b.onclick=()=>mandar("clima",b.
 document.querySelectorAll("[data-i]").forEach(b=>b.onclick=()=>{mandar(b.dataset.i);if(b.dataset.i==="like")avisar("Curtida enviada.")});
 document.querySelectorAll("[data-r]").forEach(b=>b.onclick=()=>{aba=b.dataset.r;document.querySelectorAll("[data-r]").forEach(x=>x.classList.toggle("sel",x===b));retro()});
 $("f").onsubmit=e=>{e.preventDefault();const t=$("pedido").value.trim();if(t&&!S.ocupado){mandar("pedir",t);$("pedido").value=""}};
-if(new URLSearchParams(location.search).has("app")){document.body.classList.add("emb");$("vozes").append($("voz"),$("vv"));$("kit").hidden=false;$("kit").onclick=()=>parent.postMessage("kit","https://music.youtube.com")}
+if(new URLSearchParams(location.search).has("app")){document.body.classList.add("emb");$("vozes").append($("voz"),$("vv"));$("kit").hidden=false;for(const i of["kit","placar"])$(i).onclick=()=>parent.postMessage(i,"https://music.youtube.com")}
 addEventListener("message",e=>{if(e.origin!=="https://music.youtube.com"||!e.data?.fundo)return;for(const [k,v] of [["--fundo",e.data.fundo],["--p",e.data.base],["--p2",e.data.alto],["--v",e.data.cor]])document.documentElement.style.setProperty(k,v)});
 const es=new EventSource("/estado?k="+encodeURIComponent(K));es.onmessage=e=>{S=JSON.parse(e.data);pintar()};es.onerror=()=>{$("texto").textContent="O DJ foi encerrado. Abra de novo pelo atalho."};
 </script>
