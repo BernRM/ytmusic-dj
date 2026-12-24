@@ -1,5 +1,11 @@
 # Novidades
 
+## 1.3
+
+- **Tema Cinema:** as cores da capa tomam a tela, as barras viram vidro e a luz acompanha o grave. Fica em Aparência, no primeiro tema
+- **Toca-discos de vidro:** um estilo novo, que também dá para usar nos outros temas
+- Em janela baixa, a capa não aparece mais sobrando embaixo do vinil
+
 ## 1.2
 
 - **Conquistas:** 12 metas de música e de CS2, na aba nova da Estante

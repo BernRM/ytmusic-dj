@@ -11,7 +11,7 @@ export function ajustes() {
   for (const k in padrao) if (salvo[k] !== null && typeof salvo[k] === typeof padrao[k] && Array.isArray(salvo[k]) === Array.isArray(padrao[k])) v[k] = salvo[k];
   // fundo, superfície, destaque, destaque ao passar o mouse
   const FUNDOS = { preto: ["#000", "#121212", "#1f1f1f", "#2a2a2a"], cafe: ["#140d09", "#1f1510", "#2d201a", "#3a2a22"], neon: ["#0a0518", "#140b2a", "#21143f", "#2e1d55"],
-    mar: ["#04141b", "#0a2029", "#12303c", "#1a3f4e"], grafite: ["#1a1b1d", "#232427", "#2f3135", "#3b3d42"],
+    mar: ["#04141b", "#0a2029", "#12303c", "#1a3f4e"], cinema: ["color-mix(in srgb,var(--dj-cor,#888) 10%,#08080a)", "color-mix(in srgb,var(--dj-cor,#888) 15%,#101013)", "color-mix(in srgb,var(--dj-cor,#888) 20%,#1a1a1e)", "color-mix(in srgb,var(--dj-cor,#888) 26%,#26262b)"], grafite: ["#1a1b1d", "#232427", "#2f3135", "#3b3d42"],
     capa: ["color-mix(in srgb,var(--dj-cor,#1ed760) 9%,#060606)", "color-mix(in srgb,var(--dj-cor,#1ed760) 14%,#0e0e0e)", "color-mix(in srgb,var(--dj-cor,#1ed760) 20%,#181818)", "color-mix(in srgb,var(--dj-cor,#1ed760) 26%,#222)"] };
   const pintarFundo = () => (FUNDOS[v.fundo] || FUNDOS.preto).forEach((c, i) => document.documentElement?.style.setProperty(["--dj-fundo", "--dj-base", "--dj-alto", "--dj-topo"][i], c));
   addEventListener("dj-ajuste", pintarFundo); pintarFundo();
@@ -67,6 +67,7 @@ export function aparencia() {
     #ap .tema .amostra{height:46px;border-radius:7px;background:var(--b);box-shadow:inset 0 0 0 1px #ffffff1a;display:flex;align-items:center;justify-content:center;gap:7px}
     #ap .tema .amostra::before{content:"";width:24px;height:24px;border-radius:50%;background:radial-gradient(circle,var(--c) 0 38%,#0a0a0a 40%)}
     #ap .tema .amostra::after{content:"";width:30px;height:4px;border-radius:4px;background:var(--c)}
+    #ap .cinema{grid-column:1/-1}#ap .cinema .amostra{height:58px;background:radial-gradient(60% 130% at 20% 20%,#ff7a4d,transparent),radial-gradient(60% 130% at 85% 80%,#5a4bff,transparent),radial-gradient(50% 110% at 60% 10%,#ff4d8d,transparent),#1a1024}
     #ap .linha{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:7px 0;cursor:pointer}
     #ap .linha small{display:block;color:#b3b3b3;font-size:12.5px}
     #ap .chave{appearance:none;flex:none;width:42px;height:24px;margin:0;border-radius:99px;background:#535353;position:relative;cursor:pointer;transition:background .2s}
@@ -97,14 +98,14 @@ export function aparencia() {
   const secao = (nome, ...f) => el("section", {}, el("h3", {}, nome), ...f);
 
   // temas: cada um é só um conjunto de ajustes, então dá para escolher um e mudar o que quiser depois
-  const TEMAS = { Clássico: { fundo: "preto", cor: "capa", barra: "ritmo", vinil: true, estilo: "fosco" }, Camaleão: { fundo: "capa", cor: "capa", barra: "ritmo", vinil: true, estilo: "capa" },
+  const TEMAS = { Cinema: { fundo: "cinema", cor: "capa", barra: "ritmo", vinil: true, estilo: "vidro" }, Clássico: { fundo: "preto", cor: "capa", barra: "ritmo", vinil: true, estilo: "fosco" }, Camaleão: { fundo: "capa", cor: "capa", barra: "ritmo", vinil: true, estilo: "capa" },
     Cafeteria: { fundo: "cafe", cor: "#e8a869", barra: "calma", vinil: true, estilo: "madeira" }, Neon: { fundo: "neon", cor: "#ff5fd2", barra: "ritmo", vinil: true, estilo: "capa" },
     "Fundo do mar": { fundo: "mar", cor: "#5fd4e6", barra: "calma", vinil: true, estilo: "fosco" }, Minimalista: { fundo: "grafite", cor: "#f2f2f2", barra: "reta", vinil: false } };
   const temas = Object.entries(TEMAS).map(([nome, t]) => {
     const i = el("input", { type: "radio", name: "ap-tema", "aria-label": nome, onchange: () => A.mudar(t) }), am = el("span", { class: "amostra" });
     am.style.setProperty("--b", A.FUNDOS[t.fundo][1]); am.style.setProperty("--c", t.cor === "capa" ? "var(--dj-cor,#1ed760)" : t.cor);
     redesenhar.push(() => { i.checked = Object.keys(t).every((k) => A.v[k] === t[k]); });
-    return el("label", { class: "cartao tema", title: nome }, i, am, nome);
+    return el("label", { class: "cartao tema" + (nome === "Cinema" ? " cinema" : ""), title: nome }, i, am, nome);
   });
 
   // cor
@@ -141,7 +142,7 @@ export function aparencia() {
   redesenhar.push(() => { dicaSom.textContent = SONS[A.v.eq]?.[1] || ""; });
 
   const estilos = { fosco: ["Preto fosco", "linear-gradient(160deg,#3a3a3a,#1b1b1b)"], madeira: ["Madeira", "linear-gradient(#7a4c2f,#46281a)"],
-    claro: ["Branco", "linear-gradient(160deg,#f4f2ee,#cfccc6)"], capa: ["Capa", "color-mix(in srgb,var(--dj-cor,#1ed760) 45%,#111)"] };
+    claro: ["Branco", "linear-gradient(160deg,#f4f2ee,#cfccc6)"], capa: ["Capa", "color-mix(in srgb,var(--dj-cor,#1ed760) 45%,#111)"], vidro: ["Vidro", "linear-gradient(150deg,#ffffff4d,#ffffff14 50%,#ffffff2b)"] };
   let antes = null;
   const volta = el("button", { class: "volta", onclick: () => {
     if (antes) { A.mudar(antes); antes = null; } else { const guardado = { ...A.v }; A.mudar({ ...A.padrao, mini: A.v.mini }); antes = guardado; }
@@ -159,7 +160,7 @@ export function aparencia() {
         opcao("barra", "calma", "cartao", "Onda calma", svg("0 0 84 20", "M2 10q10-9 20 0t20 0t20 0t20 0"), "Onda calma"),
         opcao("barra", "reta", "cartao", "Reta", svg("0 0 84 20", "M2 10H82"), "Reta"))),
       secao("Vinil", chave("vinil", "Mostrar o vinil no lugar da capa"),
-        grupo("Estilo do vinil", "cartoes", 4, ...Object.entries(estilos).map(([k, [n, b]]) => { const t = el("span", { class: "toca" }); t.style.setProperty("--b", b); return opcao("estilo", k, "cartao", n, t, n); })),
+        grupo("Estilo do vinil", "cartoes", 5, ...Object.entries(estilos).map(([k, [n, b]]) => { const t = el("span", { class: "toca" }); t.style.setProperty("--b", b); return opcao("estilo", k, "cartao", n, t, n); })),
         el("div", { class: "rot", style: "margin-top:14px" }, "Velocidade do giro"),
         grupo("Velocidade do giro", "seg", 3, opcao("giro", 14, "", "Devagar", "Devagar"), opcao("giro", 8, "", "Normal", "Normal"), opcao("giro", 1.8, "", "Real (33 rpm)", "Real (33 rpm)")),
         chave("troca", "Animar a troca de disco"), chave("chiado", "Chiado do vinil", "Estalinhos bem baixos e o som da agulha descendo."),

@@ -98,9 +98,13 @@ E no fim do ano (ou do mês) sai a sua **retrospectiva**, em formato de históri
 
 <p align="center"><img src="docs/aparencia.webp" width="88%" alt="Janela Aparência aberta ao lado do vinil, com os temas e as cores"></p>
 
+<p align="center"><img src="docs/cinema.webp" width="100%" alt="Tema Cinema: as cores da capa tomam a tela, com o toca-discos e as barras de vidro"></p>
+
+No tema **Cinema**, as cores da capa tomam a tela e a luz atrás do disco acompanha o grave da música.
+
 <p align="center"><img src="docs/temas.webp" width="100%" alt="Três temas: Cafeteria, Neon e Fundo do mar"></p>
 
-Seis temas prontos ou tudo na mão: cor, fundo, toca-discos, velocidade do giro, barra que dança no ritmo, transição e som. Tem também um **mini player** que fica por cima dos outros programas e uma **tela inicial** em formato de loja de discos.
+Sete temas prontos ou tudo na mão: cor, fundo, toca-discos, velocidade do giro, barra que dança no ritmo, transição e som. Tem também um **mini player** que fica por cima dos outros programas e uma **tela inicial** em formato de loja de discos.
 
 <br>
 

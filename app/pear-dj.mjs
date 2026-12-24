@@ -6,6 +6,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { ajustes, aparencia } from "./aparencia.mjs";
 import { cartao } from "./cartao.mjs";
+import { cinema } from "./cinema.mjs";
 import { disco } from "./disco.mjs";
 import { inicio } from "./inicio.mjs";
 import { kit } from "./kit.mjs";
@@ -25,7 +26,7 @@ export default async function ({ window: janela }) {
   const rodar = async (f, ...a) => janela.webContents.mainFrame.executeJavaScript(`(${f})(${a.map((x) => JSON.stringify(x)).join()})`).catch((e) => console.error(`DJ (${f.name}):`, e));
   const cedo = () => { rodar(ajustes); rodar(mistura); };  // cedo, para já pegar o áudio da primeira música
   const colocar = async () => {
-    cedo(); rodar(ponte); rodar(disco); rodar(vinil); rodar(aparencia); rodar(cartao); rodar(kit); rodar(novidade); rodar(menu); rodar(inicio);
+    cedo(); rodar(ponte); rodar(disco); rodar(cinema); rodar(vinil); rodar(aparencia); rodar(cartao); rodar(kit); rodar(novidade); rodar(menu); rodar(inicio);
     for (let i = 0; i < 60; i++) {
       const url = await readFile(marca, "utf8").catch(() => "");
       if (url) { rodar((u) => window.djMenu?.ligar(u), url + "&app=1"); return atender(url); }
@@ -87,7 +88,7 @@ function menu() {
   const endereco = (nome) => (nome === "dj" ? url : url.replace("/?", `/${nome}?`));
   const vestirQuadro = (q) => {  // manda as cores do tema para dentro
     const c = getComputedStyle(document.documentElement), p = (n, d) => c.getPropertyValue(n).trim() || d;
-    if (url) q.contentWindow?.postMessage({ fundo: p("--dj-fundo", "#000"), base: p("--dj-base", "#121212"), alto: p("--dj-alto", "#1f1f1f"), cor: p("--dj-cor", "#1ed760"), aba, uso: { disco: djAjustes.v.disco.id, adesivos: djAjustes.v.adesivos.map((x) => x.id) } }, new URL(url).origin);
+    if (url) q.contentWindow?.postMessage({ fundo: djAjustes.v.fundo === "cinema" && q !== quadros.retro ? "transparent" : p("--dj-fundo", "#000"), base: p("--dj-base", "#121212"), alto: p("--dj-alto", "#1f1f1f"), cor: p("--dj-cor", "#1ed760"), aba, uso: { disco: djAjustes.v.disco.id, adesivos: djAjustes.v.adesivos.map((x) => x.id) } }, new URL(url).origin);
   };
   const vestirTodos = () => Object.values(quadros).forEach(vestirQuadro);
   addEventListener("dj-ajuste", () => setTimeout(vestirTodos)); document.addEventListener("dj-capa", vestirTodos);
@@ -271,6 +272,8 @@ function vinil() {
     #vn[data-estilo=capa]{--base:#222}
     #vn-cor{position:absolute;inset:-25%;background:center/cover;filter:blur(60px) saturate(1.3) brightness(.7);display:none}
     #vn[data-estilo=capa] #vn-cor{display:block}
+    #vn[data-estilo=vidro]{background:linear-gradient(150deg,#ffffff2b,#ffffff0d 45%,#ffffff17);box-shadow:inset 0 1px #ffffff4d,inset 0 0 0 1px #ffffff1f;border-radius:30px}
+    .com-vinil>:not(#vn){visibility:hidden}  /* a capa de baixo sobrava quando a janela é baixa */
     #vn-mesa{position:relative;aspect-ratio:1}
     #vn-prato,#vn-disco,#vn-brilho,#vn-selo{position:absolute;border-radius:50%}
     #vn-prato{left:3%;top:8%;width:84%;height:84%;background:conic-gradient(#8a8a8a,#3c3c3c,#a5a5a5,#444,#8f8f8f,#3a3a3a,#a0a0a0,#484848,#8a8a8a);box-shadow:0 14px 34px #000a,0 2px 4px #000}
@@ -366,7 +369,7 @@ function vinil() {
 
   const relogioMao = el("div", "vn-tempo", mesa);
 
-  const ESTILOS = { fosco: "Preto fosco", madeira: "Madeira", claro: "Branco", capa: "Cor da capa" };
+  const ESTILOS = { fosco: "Preto fosco", madeira: "Madeira", claro: "Branco", capa: "Cor da capa", vidro: "Vidro" };
   const A = window.djAjustes, estiloDe = () => (A.v.estilo in ESTILOS ? A.v.estilo : "fosco");
   let capa = null;
   const novoBotao = (pai, f, id) => { const b = el("button", id, pai); b.className = "vn-b"; b.onclick = (e) => { e.stopPropagation(); f(); pintar(); }; return b; };
@@ -397,6 +400,7 @@ function vinil() {
     for (let i = 0; i <= fim; i += 2 * r) x.lineTo(i, h / 2 + alt * Math.min(1, (fim - i) / (36 * r)) * Math.sin(i / (28 * r) * 2 * Math.PI - fase));
     x.lineTo(fim, h / 2); x.stroke();
   };
+  window.djForca = () => forca;
   let ultimoQuadro = 0;
   const animar = (agora) => {
     requestAnimationFrame(animar);
@@ -568,7 +572,7 @@ function vinil() {
     } catch { return "#1ed760"; }
   };
   const usarCor = (img) => {
-    corCapa = corDe(img); aplicarCor(); document.dispatchEvent(new Event("dj-capa"));
+    corCapa = corDe(img); aplicarCor(); document.dispatchEvent(new CustomEvent("dj-capa", { detail: img }));
   };
 
   // ----- troca de disco -----
@@ -665,7 +669,7 @@ function vinil() {
     const w = aberta ? lugar.clientWidth : player.clientWidth, h = aberta ? w : Math.min(player.clientHeight, img.clientHeight || Infinity);
     const pagina = player.hasAttribute("player-page-open") && h > 200;  // só no player aberto, não na miniatura
     const mostra = aberta || (A.v.vinil && pagina);
-    vn.style.display = mostra ? "" : "none";
+    vn.style.display = mostra ? "" : "none"; img.classList.toggle("com-vinil", mostra && !aberta);
     botoes.style.display = pagina && img.offsetHeight ? "" : "none";
     bVinil.textContent = A.v.vinil ? "Ver capa" : "Ver vinil";
     bEstilo.style.display = A.v.vinil ? "" : "none"; bEstilo.textContent = ESTILOS[estiloDe()];

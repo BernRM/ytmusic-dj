@@ -14,6 +14,7 @@ Tudo dentro de `app`, menos o `instalar.ps1`.
 | `disco.mjs` | Modo álbum, com lado A e lado B |
 | `aparencia.mjs` | Ajustes e janelinha Aparência |
 | `inicio.mjs` | Tela inicial |
+| `cinema.mjs` | Tema Cinema |
 | `cartao.mjs` | Cartão da letra e cartão da partida |
 | `kit.mjs` | Kit de MVP |
 | `mini.mjs`, `mini-preload.cjs`, `mini.html` | Mini player |
