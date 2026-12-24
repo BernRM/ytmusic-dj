@@ -36,19 +36,19 @@ class Momento:
         if not total:
             return {}
         n, k = len(self.h), 8  # k segura conclusões tiradas de poucas escutas
-        return {a: max(.5, min(3, (soma[a] + k * c / n) / (total + k) / (c / n))) for a, c in self.artistas.items()}
+        return {a: max(.5, min(3, (soma[a] + k * c / n) / (total + k) / (c / n))) for a, c in list(self.artistas.items())}
 
     def faixas(self, agora, n=60):
         soma, nome, f = collections.Counter(), {}, self.fatores(agora)
         for p, a, t in self.pesos(agora):
-            soma[chave_m(a, t)] += p * f[chave_a(a)]
+            soma[chave_m(a, t)] += p * f.get(chave_a(a), 1)
             nome[chave_m(a, t)] = (a, t)
         return [nome[k] for k, _ in soma.most_common(n)]
 
     def resumo(self, agora):
         f, soma = self.fatores(agora), collections.Counter()
         for p, a, _ in self.pesos(agora):
-            soma[chave_a(a)] += p * f[chave_a(a)]
+            soma[chave_a(a)] += p * f.get(chave_a(a), 1)
         return {"parte": PARTES[agora.hour // 6], "artistas": [self.nomes[k] for k, _ in soma.most_common() if self.artistas[k] >= 6 and k not in dj.GENEROS][:3], "falta": self.falta(agora)}
 
     # ----- marcos -----
@@ -80,11 +80,11 @@ class Momento:
 
     def ouviu(self, artista, musica, agora):
         t = retro.limpar(artista, musica)
-        self.h.append((agora, artista, t))
         self.artistas[chave_a(artista)] += 1
         self.musicas[chave_m(artista, t)] += 1
         self.inicio.setdefault(chave_a(artista), agora.date())
         self.nomes.setdefault(chave_a(artista), artista)
+        self.h.append((agora, artista, t))  # por último: outra linha de execução pode estar lendo
 
 
 def teste():

@@ -220,13 +220,16 @@ class Motor(threading.Thread):
         if vid != self.atual:
             self.atual = vid
             titulo = dj.norm(m.get("title") or "")
-            meu = next((k for k, f in self.pend.items() if k == vid or dj.norm(f[1]) == titulo), None)
+            meu = next((k for k, f in self.pend.items() if k == vid or titulo and dj.norm(f[1]) == titulo), None)
             self.fora = 0 if meu else self.fora + 1
             if meu:
                 self.pend.pop(meu)
             if self.fora >= 2:  # você foi ouvir outra coisa: esquece o resto do bloco
                 self.pend.clear()
-                self.radio = None
+                if self.radio:  # a rádio era só daquela música: não emenda o DJ por conta própria
+                    self.cmd_parar(None)
+                    self.radio = None
+                    return
                 self.fala = None
             if self.fala and meu:
                 self.st.update(fala=self.fala, clima=self.clima_novo, ocupado="")

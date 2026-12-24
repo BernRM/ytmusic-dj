@@ -159,7 +159,7 @@ function menu() {
   const conferir = async () => {
     const r = await djPonte.pedir("resumo"); if (!r) return null;
     if (!buscando) naRadio = r.dj && r.clima === "radio";
-    if (marcoVisto === null) marcoVisto = 0;
+    if (marcoVisto === null) marcoVisto = r.marco.n;  // recarregar a página não repete o aviso
     if (r.marco.n > marcoVisto) { marcoVisto = r.marco.n; avisar(r.marco.texto, true); }
     pintarRadio(); return r;
   };

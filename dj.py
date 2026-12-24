@@ -66,6 +66,7 @@ class LastFM:
 # ---------- Pear Desktop ----------
 class Pear:
     base = "http://127.0.0.1:26538"
+    trava_busca = threading.Lock()  # o app troca as respostas de buscas simultâneas
 
     def __init__(self):
         self.token = TOKEN.read_text() if TOKEN.exists() else None
@@ -86,6 +87,12 @@ class Pear:
         TOKEN.write_text(self.token)
 
     def req(self, metodo, rota, corpo=None, espera=15):
+        if rota == "/api/v1/search":
+            with self.trava_busca:
+                return self.enviar(metodo, rota, corpo, espera)
+        return self.enviar(metodo, rota, corpo, espera)
+
+    def enviar(self, metodo, rota, corpo, espera):
         h = {"Content-Type": "application/json"}
         if self.token:
             h["Authorization"] = "Bearer " + self.token

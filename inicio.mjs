@@ -13,7 +13,7 @@ export function inicio() {
     [data-casa-fonte]{position:absolute!important;visibility:hidden!important;pointer-events:none!important}
 
     #casa{--l:clamp(200px,33vh,340px);position:relative;color:#fff;font-family:"Segoe UI Variable Display","Segoe UI",sans-serif;margin-bottom:12px}
-    #casa-topo{display:flex;align-items:end;justify-content:space-between;gap:32px;padding:8px 100px 0}
+    #casa-topo{display:flex;align-items:end;justify-content:space-between;gap:32px;padding:8px var(--borda,100px) 0}
     #casa h1{margin:0;font-size:clamp(30px,3.1vw,56px);font-weight:750;line-height:1.05;letter-spacing:-.03em;text-wrap:balance}
     #casa p{margin:10px 0 0;font-size:16px;line-height:1.45;color:#ffffffbd}
     #casa-acoes{display:flex;gap:10px;flex:none}
@@ -45,6 +45,7 @@ export function inicio() {
     [data-forma] #items>:nth-child(n+8){animation:none}
     [data-forma=pilha] #items>*{animation-name:casa-pilha;animation-range:entry 30% entry calc(100% + var(--mais,28%))}
     [data-forma=caixa] #items>*{animation-name:casa-caixa;transform-origin:0 50%;animation-range:entry calc(26% + var(--i)*8%) entry calc(66% + var(--mais,28%) + var(--i)*5%)}
+    [data-parada] #items>*,[data-parada][data-forma=vinis] #items>*::before{animation:none!important}[data-parada][data-forma=vinis] #items>*::before{transform:translateY(-72px)}
     [data-forma] #items::-webkit-scrollbar{display:none!important}
     [data-forma]:last-child{--mais:0%}  /* a última não tem mais rolagem para terminar o movimento */
     [data-forma=lista] #items>*{animation-name:casa-lista;transform-origin:50% 0}
@@ -59,7 +60,7 @@ export function inicio() {
       background:radial-gradient(circle,#111 0 2%,#f3efe6 2.5% 17%,#0000 17.5%),conic-gradient(#fff0 6%,#ffffff40 12%,#fff0 18% 56%,#ffffff33 62%,#fff0 68%),repeating-radial-gradient(circle,color-mix(in srgb,var(--selo,#777) 62%,#000) 0 1.5px,color-mix(in srgb,var(--selo,#777) 82%,#000) 1.5px 3px);
       animation:casa-sobe linear both;animation-timeline:--estante;animation-range:entry calc(45% + var(--i)*6%) entry calc(68% + var(--mais,28%) + var(--i)*5%)}
     @keyframes casa-sobe{from{transform:none}to{transform:translateY(-72px) rotate(200deg)}}
-    @media(max-width:1100px){#casa-topo{padding:8px 24px 0;flex-direction:column;align-items:start;gap:16px}}
+    @media(max-width:1100px){#casa-topo{flex-direction:column;align-items:start;gap:16px}}
     @media(prefers-reduced-motion:reduce){#casa-discos,.casa-lugar.meio .casa-capa i,[data-forma] #items>*,[data-forma=vinis] #items>*::before{animation:none!important}#casa-luz{transition:none}}`;
 
   // ----- cor de cada capa -----
@@ -115,9 +116,9 @@ export function inicio() {
     if (Math.abs(d) > 6) { arrastou = true; discos.classList.add("puxa"); }
     if (arrastou) discos.scrollLeft = puxando.s - d * 1.4;
   });
-  addEventListener("pointerup", () => { if (!puxando) return; puxando = null; if (arrastou) { const alvo = atual; ir(alvo); setTimeout(() => discos.classList.remove("puxa"), 420); } });
+  addEventListener("pointerup", () => { if (!puxando) return; puxando = null; if (arrastou) { const alvo = atual; ir(alvo); setTimeout(() => { discos.classList.remove("puxa"); arrastou = false; }, 420); } });
 
-  const montar = (novos) => {
+  const montar = (novos, onde) => {
     itens = novos; atual = -1;
     discos.replaceChildren(...itens.map((it, i) => {
       const lugar = document.createElement("div"), b = el("button", "", lugar); lugar.className = "casa-lugar"; b.className = "casa-capa"; b.setAttribute("aria-label", "Tocar " + it.nome);
@@ -126,13 +127,14 @@ export function inicio() {
       b.onclick = () => { if (arrastou) return (arrastou = false); i === atual ? it.abrir() : ir(i); };
       return lugar;
     }));
-    requestAnimationFrame(() => { ir(Math.min(4, itens.length >> 1), false); marcar(); });
+    requestAnimationFrame(() => { ir(onde ?? Math.min(4, itens.length >> 1), false); marcar(); });
   };
   const lerFonte = (estante) => {
-    const vistos = new Set();
-    return [...estante.querySelectorAll("yt-lockup-view-model, ytmusic-two-row-item-renderer")].map((x) => ({
-      src: x.querySelector("img")?.src || "", nome: x.querySelector("h3")?.title || x.querySelector(".title")?.textContent.trim() || "",
-      abrir: () => (x.querySelector("ytmusic-play-button-renderer") || x.querySelector("a"))?.click(),
+    const vistos = new Set(), sabidas = new Map(itens.map((i) => [i.nome, i.src])), nomeDe = (x) => x.querySelector("h3")?.title || "";
+    return [...estante.querySelectorAll("yt-lockup-view-model")].map((x) => ({
+      src: x.querySelector("img")?.src || sabidas.get(nomeDe(x)) || "", nome: nomeDe(x),  // a imagem some e volta quando a janela muda
+      // procura na hora: o app refaz os itens quando a janela muda de tamanho
+      abrir() { [...document.querySelectorAll("[data-casa-fonte] yt-lockup-view-model")].find((y) => nomeDe(y) === this.nome)?.querySelector("a")?.click(); },
     })).filter((x) => /^https:/.test(x.src) && x.nome && !vistos.has(x.src) && vistos.add(x.src));
   };
 
@@ -143,13 +145,12 @@ export function inicio() {
   }, { rootMargin: "-55% 0px -35% 0px" });
   olho.observe(casa);
   const FORMAS = ["pilha", "vinis", "caixa"];
-  let assinatura = "";
   const desfazer = () => {
     if (!casa.isConnected) return;
     document.querySelectorAll("[data-casa]").forEach((e) => e.removeAttribute("data-casa"));
     document.querySelectorAll("[data-casa-fonte]").forEach((e) => e.removeAttribute("data-casa-fonte"));
     document.querySelectorAll("[data-forma]").forEach((e) => { e.removeAttribute("data-forma"); olho.unobserve(e); });
-    casa.remove(); luz.remove(); assinatura = "";
+    casa.remove(); luz.remove(); itens = [];
   };
   const vigiar = () => {
     const pag = document.querySelector("ytmusic-browse-response#browse-page");
@@ -159,16 +160,21 @@ export function inicio() {
     if (!fonte) return;
     const novos = lerFonte(fonte);
     if (fonte.tagName !== "YTMUSIC-GRID-CAROUSEL-SHELF") return desfazer();  // o filtro "Podcasts", por exemplo, traz outra página
-    if (novos.length < 5) return;  // ainda carregando
+    if (novos.length < 5) return fonte.querySelectorAll("yt-lockup-view-model").length < 5 ? desfazer() : undefined;  // ainda carregando
     if (lista.previousElementSibling !== casa || luz.parentElement !== pag) { lista.before(casa); pag.prepend(luz); pag.setAttribute("data-casa", ""); }
     fonte.setAttribute("data-casa-fonte", "");
-    const chave = novos.map((x) => x.src).join();
-    if (chave !== assinatura) { assinatura = chave; montar(novos); }
+    const nomes = (v) => v.map((x) => x.nome).sort().join("|");
+    if (nomes(novos) !== nomes(itens)) { const onde = novos.findIndex((x) => x.nome === itens[atual]?.nome); montar(novos, onde < 0 ? undefined : onde); }
+    const rolo = document.querySelector("ytmusic-app-layout"), chips = pag.querySelector("ytmusic-chip-cloud-renderer")?.getBoundingClientRect();
+    const borda = chips?.width ? Math.round(chips.left - casa.getBoundingClientRect().left) + "px" : "100px";  // a margem do YT Music muda com a janela
+    if (casa.style.getPropertyValue("--borda") !== borda) casa.style.setProperty("--borda", borda);
     let n = 0;
     for (const e of lista.children) {
       const primeiro = e.tagName === "YTMUSIC-CAROUSEL-SHELF-RENDERER" && e.querySelector("#items")?.firstElementChild;
       if (!primeiro) continue;
       const forma = primeiro.tagName === "YTMUSIC-TWO-ROW-ITEM-RENDERER" ? FORMAS[n++ % 3] : "lista";
+      // já aparece quase inteira sem rolar (monitor alto): não teria como terminar o movimento
+      const r = e.getBoundingClientRect(); e.toggleAttribute("data-parada", r.top + rolo.scrollTop + r.height * .6 < innerHeight - 72);
       if (e.dataset.forma !== forma) { e.dataset.forma = forma; olho.observe(e); }
       if (forma === "vinis") for (const it of [...e.querySelectorAll("#items > *")].slice(0, 10)) {
         const src = it.querySelector("img[src^=https]")?.src;
@@ -177,6 +183,6 @@ export function inicio() {
     }
     if (Date.now() - lido > 600000) saudar();
   };
-  addEventListener("dj-ajuste", vigiar);
+  addEventListener("dj-ajuste", vigiar); document.addEventListener("yt-navigate-finish", vigiar);
   setInterval(() => { if (!document.hidden) vigiar(); }, 600); vigiar();
 }

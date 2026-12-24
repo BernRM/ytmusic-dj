@@ -56,4 +56,4 @@ Nada da sua conta fica nesta pasta: login, gosto aprendido e senhas ficam em `%A
 | `spotify.css` | Tema |
 | `configurar.py`, `aplicar-mods.py`, `instalar.ps1` | Instalação |
 
-Testes: `python dj.py`, `python retro.py`, `python momento.py`, `python jogos.py` e `python configurar.py --teste`.
+Testes: `python dj.py`, `python retro.py`, `python momento.py`, `python teste_painel.py`, `python jogos.py` e `python configurar.py --teste`.
