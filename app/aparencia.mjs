@@ -40,7 +40,7 @@ export function aparencia() {
   };
   document.head.append(el("style", {}, `
     #ap{position:fixed;right:20px;width:392px;max-width:calc(100vw - 40px);box-sizing:border-box;z-index:4;display:none;flex-direction:column;background:var(--dj-base,#181818);color:#fff;border-radius:16px;box-shadow:0 24px 70px #000c,0 0 0 1px #ffffff14;font:400 14px/1.4 "Segoe UI Variable Text","Segoe UI",sans-serif;color-scheme:dark;overflow:hidden}
-    #ap.on{display:flex;animation:ap-entra .22s cubic-bezier(.2,.8,.3,1)}@keyframes ap-entra{from{opacity:0;translate:16px 0}}
+    #ap.on{display:flex}
     #ap header{display:flex;align-items:center;justify-content:space-between;padding:16px 12px 12px 22px}
     #ap h2{margin:0;font:700 20px/1.2 "Segoe UI Variable Display","Segoe UI",sans-serif}
     #ap .corpo{overflow-y:auto;padding:0 22px 20px;scrollbar-width:thin;scrollbar-color:#555 transparent}
@@ -85,7 +85,7 @@ export function aparencia() {
 
   const redesenhar = [];  // cada controle sabe se atualizar a partir dos ajustes
   const opcao = (k, valor, classe, nome, ...dentro) => {
-    const i = el("input", { type: "radio", name: "ap-" + k, "aria-label": nome, onchange: () => A.mudar({ [k]: valor }) });
+    const i = el("input", { type: "radio", name: "ap-" + k, "aria-label": nome, onchange: () => window.djSuave(() => A.mudar({ [k]: valor })) });
     redesenhar.push(() => { i.checked = A.v[k] === valor; });
     return el("label", { class: classe, title: nome }, i, ...dentro);
   };
@@ -102,7 +102,7 @@ export function aparencia() {
     Cafeteria: { fundo: "cafe", cor: "#e8a869", barra: "calma", vinil: true, estilo: "madeira" }, Neon: { fundo: "neon", cor: "#ff5fd2", barra: "ritmo", vinil: true, estilo: "capa" },
     "Fundo do mar": { fundo: "mar", cor: "#5fd4e6", barra: "calma", vinil: true, estilo: "fosco" }, Minimalista: { fundo: "grafite", cor: "#f2f2f2", barra: "reta", vinil: false } };
   const temas = Object.entries(TEMAS).map(([nome, t]) => {
-    const i = el("input", { type: "radio", name: "ap-tema", "aria-label": nome, onchange: () => A.mudar(t) }), am = el("span", { class: "amostra" });
+    const i = el("input", { type: "radio", name: "ap-tema", "aria-label": nome, onchange: () => window.djSuave(() => A.mudar(t)) }), am = el("span", { class: "amostra" });
     am.style.setProperty("--b", A.FUNDOS[t.fundo][1]); am.style.setProperty("--c", t.cor === "capa" ? "var(--dj-cor,#1ed760)" : t.cor);
     redesenhar.push(() => { i.checked = Object.keys(t).every((k) => A.v[k] === t[k]); });
     return el("label", { class: "cartao tema" + (nome === "Cinema" ? " cinema" : ""), title: nome }, i, am, nome);

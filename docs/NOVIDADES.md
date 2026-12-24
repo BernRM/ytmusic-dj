@@ -1,5 +1,11 @@
 # Novidades
 
+## 1.4
+
+- **Abrir o player ficou suave:** a miniatura cresce e vira o toca-discos num movimento só, e volta do mesmo jeito
+- DJ, Estante, Aparência, tela cheia e as janelinhas agora entram e saem com a mesma suavidade
+- Trocar de tema ou de toca-discos passa de um para o outro, sem corte seco
+
 ## 1.3
 
 - **Tema Cinema:** as cores da capa tomam a tela, as barras viram vidro e a luz acompanha o grave. Fica em Aparência, no primeiro tema

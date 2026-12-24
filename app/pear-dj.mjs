@@ -12,6 +12,7 @@ import { inicio } from "./inicio.mjs";
 import { kit } from "./kit.mjs";
 import { prepararMini } from "./mini.mjs";
 import { novidade } from "./novidade.mjs";
+import { suave } from "./suave.mjs";
 
 const pasta = path.dirname(fileURLToPath(import.meta.url));
 const marca = path.join(process.env.APPDATA, "YTMusic DJ", "painel.url");
@@ -26,7 +27,7 @@ export default async function ({ window: janela }) {
   const rodar = async (f, ...a) => janela.webContents.mainFrame.executeJavaScript(`(${f})(${a.map((x) => JSON.stringify(x)).join()})`).catch((e) => console.error(`DJ (${f.name}):`, e));
   const cedo = () => { rodar(ajustes); rodar(mistura); };  // cedo, para já pegar o áudio da primeira música
   const colocar = async () => {
-    cedo(); rodar(ponte); rodar(disco); rodar(cinema); rodar(vinil); rodar(aparencia); rodar(cartao); rodar(kit); rodar(novidade); rodar(menu); rodar(inicio);
+    cedo(); rodar(ponte); rodar(disco); rodar(cinema); rodar(vinil); rodar(aparencia); rodar(cartao); rodar(kit); rodar(novidade); rodar(menu); rodar(inicio); rodar(suave);
     for (let i = 0; i < 60; i++) {
       const url = await readFile(marca, "utf8").catch(() => "");
       if (url) { rodar((u) => window.djMenu?.ligar(u), url + "&app=1"); return atender(url); }
@@ -138,18 +139,18 @@ function menu() {
   };
   const abrir = (v) => {
     aberto = v;
-    if (quadro) quadro.style.display = "none";
+    quadro?.classList.remove("on");
     // a retrospectiva é uma história com relógio: sai da memória ao fechar e começa do início ao abrir
-    if (v !== "retro") { quadros.retro?.remove(); delete quadros.retro; }
+    if (v !== "retro") { const r = quadros.retro; if (r) setTimeout(() => r.remove(), 300); delete quadros.retro; }
     quadro = quadros[v] || null;
     if (v && !quadro) {
       quadro = quadros[v] = document.createElement("iframe");
-      quadro.className = "dj-quadro"; quadro.title = { retro: "Retrospectiva", estante: "Estante" }[v] || "DJ"; if (url) quadro.src = endereco(v);
-      const eu = quadro; eu.onload = () => vestirQuadro(eu);
+      quadro.className = "dj-quadro abrindo"; quadro.title = { retro: "Retrospectiva", estante: "Estante" }[v] || "DJ"; if (url) quadro.src = endereco(v);
+      const eu = quadro; eu.onload = () => { vestirQuadro(eu); eu.classList.remove("abrindo"); };  // só aparece depois de pronto
       quadro.allow = "local-network-access; loopback-network";
       document.body.append(quadro);
     }
-    if (quadro) quadro.style.display = "block";
+    quadro?.classList.add("on");
     document.querySelectorAll(".dj-abre").forEach((b) => b.classList.toggle("on", b.dataset.abre === v));
     document.documentElement.classList.toggle("dj-on", !!v);
     medir();
@@ -315,7 +316,7 @@ function vinil() {
     .vn-b:hover{background:#000}.vn-b:focus-visible,#vt button:focus-visible{outline:2px solid #fff;outline-offset:2px}
 
     #vt{position:fixed;inset:0;z-index:99999;display:none;background:#000;color:#fff;font-family:"Segoe UI Variable Display","Segoe UI",sans-serif;overflow:hidden}
-    #vt.on{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;gap:5vw;padding:5vh 5vw 11vh}
+    #vt{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;gap:5vw;padding:5vh 5vw 11vh}#vt.on{display:grid}
     #vt.sem-letra{grid-template-columns:auto minmax(0,30vw);justify-content:center}
     #vt-fundo{position:absolute;inset:-15%;background:center/cover;filter:blur(90px) saturate(1.3) brightness(.38);transition:background-image 1.2s}
     #vt-disco{position:relative;justify-self:end;width:min(76vh,42vw);aspect-ratio:1}
@@ -477,8 +478,8 @@ function vinil() {
 
   // ----- botões sobre a capa -----
   const botoes = el("div", "vn-botoes");
-  const bEstilo = novoBotao(botoes, trocarEstilo);
-  const bVinil = novoBotao(botoes, () => { A.mudar({ vinil: !A.v.vinil }); }, "vn-botao");
+  const bEstilo = novoBotao(botoes, () => window.djSuave(trocarEstilo));
+  const bVinil = novoBotao(botoes, () => window.djSuave(() => A.mudar({ vinil: !A.v.vinil })), "vn-botao");
   const bVirar = novoBotao(botoes, () => window.djVinil.virar()); bVirar.classList.add("vn-virar"); bVirar.textContent = "Virar o disco";
   novoBotao(botoes, () => window.djDisco?.tocar()).textContent = "Ouvir o disco";
   novoBotao(botoes, () => window.djCartao?.abrir()).textContent = "Cartão da letra";
@@ -513,10 +514,10 @@ function vinil() {
     clearInterval(relogio); relogio = setInterval(pintar, 150);
   };
   const fecharTela = () => {
-    if (!aberta) return;
-    aberta = false; tela.classList.remove("on"); clearInterval(relogio);
+    if (!tela.classList.contains("on")) return;
+    tela.classList.remove("on"); clearInterval(relogio);
     if (document.fullscreenElement === tela) document.exitFullscreen();
-    pintar();
+    setTimeout(() => { if (!tela.classList.contains("on")) { aberta = false; pintar(); } }, 280);  // o disco só volta depois que a tela sumiu
   };
   document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement) fecharTela(); });
   document.addEventListener("keydown", (e) => { if (aberta && e.key === "Escape") { e.stopPropagation(); fecharTela(); } }, true);
@@ -614,6 +615,7 @@ function vinil() {
     if (document.hidden) { inclinar(fim); ok(); } else requestAnimationFrame(quadro);
   });
   window.djVinil = {
+    pintar: () => pintar(),
     aVista: () => vn.style.display !== "none" && vn.offsetWidth > 0 && !document.hidden,
     async virar(sentido = -1) {
       if (virando || !lado?.esperando) return;

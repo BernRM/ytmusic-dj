@@ -43,7 +43,10 @@ section{margin-top:40px}h2{font-size:20px;font-weight:700}h2+p{color:var(--t2);f
 .cq button{margin-top:9px;border-radius:99px;padding:7px 16px;font-size:14px;font-weight:650;background:#ffffff1f}.cq button:hover{background:#ffffff33}.cq button[aria-pressed=true]{background:var(--v);color:#111}
 
 dialog{border:0;padding:0;margin:auto;border-radius:16px;width:min(780px,94vw);max-height:92vh;background:var(--p2);color:#fff;box-shadow:0 30px 90px #000c;overflow:auto;scrollbar-width:thin}
-dialog::backdrop{background:#000b}dialog:focus{outline:none}
+dialog::backdrop{background:#000b}
+/* mesma entrada e saída das janelas do app (suave.mjs) */
+dialog,dialog::backdrop{opacity:0;transition:opacity .2s,scale .28s cubic-bezier(.2,0,0,1),display .28s allow-discrete,overlay .28s allow-discrete}dialog{scale:.97}dialog[open],dialog[open]::backdrop{opacity:1;scale:1}@starting-style{dialog[open]{opacity:0;scale:.97}dialog[open]::backdrop{opacity:0}}
+#cq,#lugar{animation:surge .26s}@keyframes surge{from{opacity:0}}button{transition:background-color .15s,color .15s}dialog:focus{outline:none}
 .ficha{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr)}
 .mesa{--l:min(230px,30vw);display:grid;place-items:center;padding:36px 24px;background:radial-gradient(circle at 40% 40%,color-mix(in srgb,var(--selo,#555) 40%,transparent),transparent 75%)}
 .mesa .capa{width:calc(var(--l)*1.42);height:var(--l)}.mesa .capa::after{display:none}
