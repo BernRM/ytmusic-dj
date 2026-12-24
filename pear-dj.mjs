@@ -4,6 +4,8 @@ import { readFile, rm } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { ajustes, aparencia } from "./aparencia.mjs";
+import { cartao } from "./cartao.mjs";
+import { inicio } from "./inicio.mjs";
 import { prepararMini } from "./mini.mjs";
 
 const pasta = path.dirname(fileURLToPath(import.meta.url));
@@ -19,16 +21,45 @@ export default async function ({ window: janela }) {
   const rodar = async (f, ...a) => janela.webContents.mainFrame.executeJavaScript(`(${f})(${a.map((x) => JSON.stringify(x)).join()})`).catch((e) => console.error(`DJ (${f.name}):`, e));
   const cedo = () => { rodar(ajustes); rodar(mistura); };  // cedo, para já pegar o áudio da primeira música
   const colocar = async () => {
-    cedo(); rodar(vinil); rodar(aparencia); rodar(menu);
+    cedo(); rodar(ponte); rodar(vinil); rodar(aparencia); rodar(cartao); rodar(menu); rodar(inicio);
     for (let i = 0; i < 60; i++) {
       const url = await readFile(marca, "utf8").catch(() => "");
-      if (url) return rodar((u) => window.djMenu?.ligar(u), url + "&app=1");
+      if (url) { rodar((u) => window.djMenu?.ligar(u), url + "&app=1"); return atender(url); }
       await new Promise((r) => setTimeout(r, 500));
+    }
+  };
+  // A página não fala direto com o motor: ela deixa o pedido na ponte e este processo leva, só se for um destes.
+  let turno = 0;
+  const atender = async (url) => {
+    const eu = ++turno, { origin, searchParams } = new URL(url), h = { "X-Chave": searchParams.get("k") };
+    while (eu === turno && !janela.isDestroyed()) {
+      const p = await rodar(() => window.djPonte?.proximo());
+      if (!p) return;  // a página recarregou
+      let r = null;
+      try {
+        if (p.cmd === "resumo") r = await (await fetch(origin + "/resumo", { headers: h, signal: AbortSignal.timeout(5000) })).json();
+        else if (["radio", "parar"].includes(p.cmd) || (p.cmd === "clima" && p.arg === "agora")) r = (await fetch(origin + "/cmd", { method: "POST", headers: h, body: JSON.stringify({ cmd: p.cmd, arg: p.arg }), signal: AbortSignal.timeout(5000) })).ok;
+      } catch (e) { console.error("DJ (ponte):", e.name); }
+      rodar((id, x) => window.djPonte.responder(id, x), p.id, r);
     }
   };
   janela.webContents.on("dom-ready", cedo); cedo();
   janela.webContents.on("did-finish-load", colocar);
   if (!janela.webContents.isLoading()) colocar();
+}
+
+// Fila de pedidos da página para o motor. Roda dentro da página.
+function ponte() {
+  if (window.djPonte || location.host !== "music.youtube.com") return;
+  const fila = [], esperando = new Map(); let acorda = null, n = 0;
+  window.djPonte = {
+    pedir: (cmd, arg = "") => new Promise((ok) => {
+      const id = ++n; esperando.set(id, ok); fila.push({ id, cmd, arg }); acorda?.();
+      setTimeout(() => window.djPonte.responder(id, null), 20000);  // motor desligado
+    }),
+    async proximo() { if (!fila.length) await new Promise((ok) => { acorda = ok; }); acorda = null; return fila.shift(); },
+    responder(id, r) { esperando.get(id)?.(r); esperando.delete(id); },
+  };
 }
 
 // Itens DJ e Aparência no menu lateral, e o botão do mini player. Roda dentro da página do YT Music.
@@ -52,8 +83,14 @@ function menu() {
     .dj-item svg{width:24px;height:24px;flex:none}
     .dj-item.mini{flex-direction:column;justify-content:center;gap:5px;height:64px;padding:0;font-size:10px}
     html.dj-on ytmusic-guide-entry-renderer[active] tp-yt-paper-item{background:none!important}
-    #dj-mini{border:0;background:none;color:#909090;width:40px;height:40px;padding:8px;border-radius:50%;cursor:pointer;flex:none}
     #dj-mini:hover{color:#fff}#dj-mini.on{color:var(--dj-cor,#1ed760)}#dj-mini svg{width:24px;height:24px;display:block}#dj-mini:focus-visible{outline:2px solid #fff}
+    #dj-mini,#dj-radio{border:0;background:none;color:#909090;width:40px;height:40px;padding:8px;border-radius:50%;cursor:pointer;flex:none}
+    #dj-radio:hover{color:#fff}#dj-radio.on{color:var(--dj-cor,#1ed760)}#dj-radio svg{width:24px;height:24px;display:block}#dj-radio:focus-visible{outline:2px solid #fff}
+    #dj-radio.busca svg{animation:dj-pisca 1s ease-in-out infinite alternate}@keyframes dj-pisca{to{opacity:.3}}
+    #dj-aviso{position:fixed;left:24px;z-index:5;display:flex;align-items:center;gap:14px;max-width:420px;padding:12px 20px 12px 12px;border-radius:99px;background:var(--dj-topo,#282828);color:#fff;font:600 15px/1.35 "Segoe UI Variable Text","Segoe UI",sans-serif;box-shadow:0 12px 40px #000a;translate:0 24px;opacity:0;visibility:hidden;transition:translate .35s cubic-bezier(.2,.8,.3,1),opacity .35s,visibility .35s}
+    #dj-aviso.on{translate:0 0;opacity:1;visibility:visible}
+    #dj-aviso i{flex:none;width:36px;height:36px;border-radius:50%;background:radial-gradient(circle,#ddd 0 6%,var(--dj-cor,#1ed760) 7% 36%,#0b0b0b 37% 50%,#2a2a2a 51% 54%,#0b0b0b 55% 66%,#2a2a2a 67% 70%,#0b0b0b 71%)}#dj-aviso.marco.on i{animation:vn-gira 2.4s linear infinite}
+    @media(prefers-reduced-motion:reduce){#dj-aviso,#dj-aviso i,#dj-radio svg{transition:none!important;animation:none!important}}
     .dj-quadro{position:fixed;border:0;background:var(--dj-fundo,#000);z-index:3;color-scheme:dark}`;
   document.head.append(estilo);
 
@@ -103,6 +140,48 @@ function menu() {
     b.onclick = (e) => { e.stopPropagation(); djAjustes.mudar({ mini: !djAjustes.v.mini }); };
     return b;
   };
+  // ----- rádio da música e avisos -----
+  const aviso = document.createElement("div"), avisoTexto = document.createElement("span");
+  aviso.id = "dj-aviso"; aviso.setAttribute("role", "status"); aviso.append(document.createElement("i"), avisoTexto); document.body.append(aviso);
+  let some = 0;
+  const avisar = (texto, marco = false) => {
+    const b = document.querySelector("ytmusic-player-bar")?.getBoundingClientRect();
+    aviso.style.bottom = innerHeight - (b?.height && b.top < innerHeight ? b.top : innerHeight) + 20 + "px";
+    avisoTexto.textContent = texto; aviso.classList.toggle("marco", marco); aviso.classList.add("on");
+    clearTimeout(some); some = setTimeout(() => aviso.classList.remove("on"), marco ? 9000 : 5000);
+  };
+  let naRadio = false, buscando = false, marcoVisto = null;
+  const pintarRadio = () => {
+    const b = document.querySelector("#dj-radio"); if (!b) return;
+    b.classList.toggle("on", naRadio || buscando); b.classList.toggle("busca", buscando); b.setAttribute("aria-pressed", naRadio);
+    b.title = buscando ? "Procurando parecidas..." : naRadio ? "Desligar a rádio" : "Rádio desta música";
+  };
+  const conferir = async () => {
+    const r = await djPonte.pedir("resumo"); if (!r) return null;
+    if (!buscando) naRadio = r.dj && r.clima === "radio";
+    if (marcoVisto === null) marcoVisto = 0;
+    if (r.marco.n > marcoVisto) { marcoVisto = r.marco.n; avisar(r.marco.texto, true); }
+    pintarRadio(); return r;
+  };
+  const botaoRadio = () => {
+    const b = document.createElement("button"); b.id = "dj-radio"; b.setAttribute("aria-label", "Rádio desta música");
+    b.append(desenho("M12 12h.01M8.5 15.5a5 5 0 0 1 0-7M15.5 8.5a5 5 0 0 1 0 7M5.6 18.4a9 9 0 0 1 0-12.8M18.4 5.6a9 9 0 0 1 0 12.8"));
+    b.onclick = async (e) => {
+      e.stopPropagation(); if (buscando) return;
+      if (naRadio) { naRadio = false; await djPonte.pedir("parar"); pintarRadio(); return avisar("Rádio desligada"); }
+      buscando = true; pintarRadio();
+      let r = await djPonte.pedir("radio") ? {} : null;
+      for (let i = 0; r && i < 60; i++) {  // espera a fila ficar pronta
+        await new Promise((ok) => setTimeout(ok, 1500)); r = await conferir();
+        if (r && !r.ocupado && (r.erro || r.clima === "radio")) break;
+      }
+      buscando = false; naRadio = r?.clima === "radio" && !r.erro; pintarRadio();
+      avisar(naRadio ? "Rádio ligada: as próximas são na linha dessa" : r?.erro || "O DJ ainda está ligando. Tente de novo em alguns segundos.");
+    };
+    return b;
+  };
+  // o marco é conferido aos 20 s de música, então basta olhar um pouco depois
+  let olhar = []; document.addEventListener("dj-capa", () => { olhar.forEach(clearTimeout); olhar = [3000, 24000, 40000].map((t) => setTimeout(conferir, t)); });
   const marcar = () => { const b = document.querySelector("#dj-mini"); b?.classList.toggle("on", djAjustes.v.mini); b?.setAttribute("aria-pressed", djAjustes.v.mini); };
   addEventListener("dj-ajuste", marcar);
   // O YT Music redesenha o menu às vezes; recoloca os itens se eles sumirem.
@@ -115,7 +194,7 @@ function menu() {
         botao(mini, "Aparência", "M4 7h9M19 7h1M4 17h1M11 17h9M16 4.5v5M8 14.5v5", "ap-item", window.djAparencia?.aberta(), () => { abrir(""); window.djAparencia?.alternar(); }));
     }
     const direita = document.querySelector("ytmusic-player-bar .right-controls-buttons");
-    if (direita && !direita.querySelector("#dj-mini")) { direita.prepend(botaoMini()); marcar(); }
+    if (direita && !direita.querySelector("#dj-mini")) { direita.prepend(botaoRadio(), botaoMini()); marcar(); pintarRadio(); }
     medir();
   }, 500);
   addEventListener("resize", medir);
@@ -326,6 +405,7 @@ function vinil() {
   const botoes = el("div", "vn-botoes");
   const bEstilo = novoBotao(botoes, trocarEstilo);
   const bVinil = novoBotao(botoes, () => { A.mudar({ vinil: !A.v.vinil }); }, "vn-botao");
+  novoBotao(botoes, () => window.djCartao?.abrir()).textContent = "Cartão da letra";
   novoBotao(botoes, () => abrirTela(), "vn-tela").textContent = "Tela cheia";
 
   // ----- tela cheia -----
@@ -344,6 +424,7 @@ function vinil() {
   busca.onchange = () => { arrastando = false; mp()?.seekTo(+busca.value, true); };
   const bLetra = novoBotao(barra, () => { A.mudar({ letra: !A.v.letra }); });
   const bEstilo2 = novoBotao(barra, trocarEstilo);
+  novoBotao(barra, () => window.djCartao?.abrir()).textContent = "Cartão";
   novoBotao(barra, () => fecharTela()).textContent = "Sair";
   let aberta = false, relogio = 0, ocioso = 0;
   const acordar = () => { tela.classList.remove("quieto"); clearTimeout(ocioso); ocioso = setTimeout(() => tela.classList.add("quieto"), 2500); };
@@ -383,6 +464,11 @@ function vinil() {
     caixa.classList.toggle("solta", !s); caixa.scrollTop = 0;
     caixa.replaceChildren(...linhas.map((l) => { const b = document.createElement("button"); b.textContent = l.x; if (s) b.onclick = () => mp()?.seekTo(l.t, true); else b.tabIndex = -1; return b; }));
   };
+  window.djLetra = async () => {  // para o cartão da letra
+    const m = navigator.mediaSession.metadata, d = mp()?.getDuration?.() || 0, chave = chaveDe(m);
+    if (m?.title && letra.chave !== chave) { pedida = chave; await buscarLetra(chave, m.title, m.artist || "", d); }
+    return { linhas: letra.chave === chave ? letra.linhas : [], agora: mp()?.getCurrentTime?.() || 0, titulo: m?.title || "", artista: m?.artist || "", capa: m?.artwork?.at(-1)?.src || "" };
+  };
   // ----- cor tirada da capa -----
   let corAtual = "#1ed760", corCapa = corAtual;
   const aplicarCor = () => {
@@ -391,7 +477,7 @@ function vinil() {
     corAtual = getComputedStyle(provaCor).color;  // o canvas e o mini player querem a cor pronta
   };
   const provaCor = el("i", "", document.body); provaCor.style.cssText = "display:none;color:var(--dj-cor)";
-  const usarCor = (img) => {
+  const corDe = window.djCorDe = (img) => {
     let h = 0, s = 0, l = .92;  // capa sem cor: quase branco
     try {
       const c = document.createElement("canvas"); c.width = c.height = 40;
@@ -405,9 +491,11 @@ function vinil() {
       }
       const t = tons.reduce((a, b) => (b[0] > a[0] ? b : a));
       if (t[3] >= 16) { h = t[1] / t[0]; s = Math.max(.6, Math.min(.9, t[2] / t[0])); l = h > 220 && h < 290 ? .72 : .6; }  // azul e roxo precisam de mais luz no fundo preto
-      corCapa = `hsl(${h.toFixed(0)} ${(s * 100).toFixed(0)}% ${(l * 100).toFixed(0)}%)`;
-    } catch { corCapa = "#1ed760"; }
-    aplicarCor(); document.dispatchEvent(new Event("dj-capa"));
+      return `hsl(${h.toFixed(0)} ${(s * 100).toFixed(0)}% ${(l * 100).toFixed(0)}%)`;
+    } catch { return "#1ed760"; }
+  };
+  const usarCor = (img) => {
+    corCapa = corDe(img); aplicarCor(); document.dispatchEvent(new Event("dj-capa"));
   };
 
   // ----- troca de disco -----

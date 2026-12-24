@@ -4,7 +4,7 @@
 export function ajustes() {
   if (window.djAjustes || location.host !== "music.youtube.com") return;
   const velho = (k) => localStorage.getItem("dj-" + k);
-  const padrao = { fundo: "preto", cor: "capa", barra: "ritmo", vinil: true, estilo: "fosco", giro: 8, letra: true, troca: true, fim: 6, pulo: true, nivelar: true, eq: "natural", mini: false };
+  const padrao = { fundo: "preto", cor: "capa", barra: "ritmo", vinil: true, estilo: "fosco", giro: 8, letra: true, troca: true, fim: 6, pulo: true, nivelar: true, eq: "natural", mini: false, inicio: true };
   let salvo = { vinil: velho("vinil") !== "0", letra: velho("letra") !== "0", estilo: velho("estilo") || "fosco" };
   try { salvo = JSON.parse(velho("ajustes")) || salvo; } catch { /* arquivo de ajustes ruim: volta ao padrão */ }
   const v = { ...padrao };
@@ -152,6 +152,7 @@ export function aparencia() {
     el("header", {}, el("h2", {}, "Aparência"), el("button", { class: "x", "aria-label": "Fechar", onclick: () => abrir(false) }, svg("0 0 18 18", "M3 3l12 12M15 3L3 15"))),
     el("div", { class: "corpo" },
       secao("Temas", grupo("Temas", "cartoes", 3, ...temas), el("p", { class: "dica" }, "Muda tudo de uma vez. Depois ajuste o que quiser abaixo.")),
+      secao("Tela inicial", chave("inicio", "Loja de discos", "Capas para folhear e prateleiras que se mexem quando você rola.")),
       secao("Cor", grupo("Cor", "cores", 1, daCapa, ...cores.map(([c, n]) => { const o = opcao("cor", c, "cor", n); o.style.setProperty("--c", c); return o; }), outra), dicaCor),
       secao("Barra da música", grupo("Barra da música", "cartoes", 3,
         opcao("barra", "ritmo", "cartao", "No ritmo", svg("0 0 84 20", "M2 10q5-6 10 0t10 0q5-20 10 0t10 0q5-20 10 0t10 0q5-8 10 0t10 0"), "No ritmo"),

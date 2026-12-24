@@ -1,7 +1,7 @@
 """Painel do DJ: motor em segundo plano + página local aberta como janela de app."""
-import ctypes, hmac, json, os, pathlib, queue, secrets, subprocess, sys, threading, time, urllib.error, urllib.parse
+import ctypes, datetime, hmac, json, os, pathlib, queue, secrets, subprocess, sys, threading, time, urllib.error, urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-import dj, jogos, retro
+import dj, jogos, momento, retro
 
 PORTA = 26540
 PASTA = pathlib.Path(__file__).parent
@@ -36,6 +36,7 @@ class Motor(threading.Thread):
         self.pend, self.fora, self.atual, self.fala, self.arq = {}, 0, None, None, None
         self.vol, self.jogos, self.em_acao = None, jogos.Jogos(), False
         self.fm, self.retros, self.trava_retro = None, {}, threading.Lock()
+        self.momento, self.radio, self.marco, self.resumido = None, None, {"n": 0, "texto": ""}, (0, {})
         self.gosto, self.mapa, self.pulo_meu = dj.Gosto(DADOS / "gosto.json"), {}, False
         self.st["gosto"] = self.gosto.resumo()
 
@@ -54,6 +55,8 @@ class Motor(threading.Thread):
             try:
                 if cmd:
                     self.st["erro"] = ""
+                    if cmd != "radio":
+                        self.radio = None
                     getattr(self, "cmd_" + cmd)(arg)
                 if self.st["dj"]:
                     self.passo()
@@ -75,6 +78,10 @@ class Motor(threading.Thread):
             self.st["ocupado"] = "Lendo seu gosto musical..."
             fm = self.fm = dj.LastFM()
             self.cur = dj.Curador(fm, gosto=self.gosto)
+            try:
+                self.momento = self.cur.momento = momento.Momento(retro.historico(fm))
+            except RuntimeError:  # sem o histórico o DJ funciona igual, só não sabe a hora
+                pass
             self.st["mixes"] = [a for a, _ in fm.top_artistas("1month", 6)]
             self.st["retro"] = {n: {"artistas": fm.top_artistas(p, 5), "faixas": fm.top_faixas(p, 5)}
                                 for n, p in (("mes", "1month"), ("ano", "12month"))}
@@ -104,6 +111,9 @@ class Motor(threading.Thread):
             if s.get("id") and not self.pulo_meu:
                 ev = dj.avaliar(s["ouvido"], s["dur"], s["antes"], s["depois"])
                 self.gosto.anotar(s["faixa"], *ev)
+                if "ouviu" in ev and self.momento:
+                    self.momento.ouviu(*s["faixa"], datetime.datetime.now())
+                    self.resumido = 0, {}
                 self.st["gosto"] = self.gosto.resumo()
             self.pulo_meu = False
             a = m.get("artist") or ""
@@ -113,6 +123,10 @@ class Motor(threading.Thread):
                      faixa=self.mapa.get(vid, (a, m.get("title") or "")))
         elif not m.get("isPaused"):
             s["ouvido"] += 1
+            if s["ouvido"] == 20 and self.momento and all(s["faixa"]):
+                texto = self.momento.marco(*s["faixa"], datetime.date.today())
+                if texto:
+                    self.marco = {"n": self.marco["n"] + 1, "texto": texto}
             if s["ouvido"] == 2 or s["ouvido"] % 5 == 0:
                 s["depois"] = (self.pear.req("GET", "/api/v1/like-state") or {}).get("state")
                 s["antes"] = s["antes"] or s["depois"]
@@ -147,7 +161,41 @@ class Motor(threading.Thread):
             self.st["bloco"] = [{"id": v, "a": a, "t": t} for v, (a, t) in achadas.items()]
         return achadas
 
+    def bloco_radio(self, n):
+        a, t = self.radio
+        self.st["ocupado"] = "Procurando parecidas..."
+        achadas = self.enfileirar(self.cur.radio(a, t, n))
+        if achadas:  # sem fala: a rádio só emenda uma na outra
+            self.pend, self.fala = dict(achadas), None
+            self.st.update(clima="radio", fala=f"Na linha de {t}, de {a}.")
+        return achadas
+
+    def cmd_radio(self, _):
+        m = self.st["musica"]
+        if not m.get("title"):
+            raise RuntimeError("Coloque uma música para tocar primeiro.")
+        a = m.get("artist") or ""
+        if dj.norm(a) not in self.cur.conhecidos:
+            a = a.split(", ")[0].split(" e ")[0]
+        self.radio = a, retro.limpar(a, m["title"])
+        if not self.bloco_radio(10):
+            self.radio = None
+            raise RuntimeError("Não achei músicas parecidas com essa.")
+        self.atual, self.fora = m.get("videoId"), 0
+        self.st["dj"] = True
+
+    def resumo(self):
+        """O que a página do YT Music precisa saber: tela inicial, rádio e marcos."""
+        quando, r = self.resumido
+        if self.momento and time.time() - quando > 300:
+            r = self.momento.resumo(datetime.datetime.now())
+            self.resumido = time.time(), r
+        return {**r, "pronto": bool(self.cur), "marco": self.marco, **{k: self.st[k] for k in ("dj", "clima", "ocupado", "erro")}}
+
     def novo_bloco(self, tipo=None):
+        if self.radio and self.bloco_radio(6):
+            return
+        self.radio = None
         for _ in range(4):
             self.st["ocupado"] = "Escolhendo o próximo bloco..."
             clima, texto, fx = self.cur.bloco(dj.BLOCO, tipo)
@@ -178,6 +226,7 @@ class Motor(threading.Thread):
                 self.pend.pop(meu)
             if self.fora >= 2:  # você foi ouvir outra coisa: esquece o resto do bloco
                 self.pend.clear()
+                self.radio = None
                 self.fala = None
             if self.fala and meu:
                 self.st.update(fala=self.fala, clima=self.clima_novo, ocupado="")
@@ -306,6 +355,8 @@ class Web(BaseHTTPRequestHandler):
             return self.responder(200, (PASTA / "painel.html").read_bytes(), "text/html")
         if rota == "/retro":
             return self.responder(200, (PASTA / "retro.html").read_bytes(), "text/html")
+        if rota == "/resumo":
+            return self.responder(200, json.dumps(motor.resumo()).encode(), "application/json")
         if rota == "/retro/dados":
             q = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
             try:

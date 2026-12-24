@@ -81,7 +81,7 @@ footer{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) minmax(
     <div><h1 id="titulo">Seu DJ</h1><p id="texto" aria-live="polite"></p></div>
   </div>
   <div class="linha" style="margin-top:24px" id="climas">
-    <button class="chip" data-c="mes">Favoritas do mês</button><button class="chip" data-c="novas">Novidades</button>
+    <button class="chip" data-c="agora">Som de agora</button><button class="chip" data-c="mes">Favoritas do mês</button><button class="chip" data-c="novas">Novidades</button>
     <button class="chip" data-c="antigas">Esquecidas</button><button class="chip" data-c="artista">Foco num artista</button>
     <button class="chip" id="parar" hidden>Desligar DJ</button>
   </div>
@@ -116,7 +116,7 @@ const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=nu
 const mudou=(k,v)=>{const j=JSON.stringify(v);if(ult[k]===j)return false;ult[k]=j;return true};
 const mm=s=>Math.floor((s||0)/60)+":"+String(Math.floor((s||0)%60)).padStart(2,"0");
 const https=u=>{try{return new URL(u).protocol==="https:"?new URL(u).href:""}catch{return""}};
-const nomes={mes:"Favoritas do mês",novas:"Novidades",antigas:"Esquecidas",artista:"Foco num artista",pedido:"Seu pedido",descobertas:"Descobertas",retro:"Retrospectiva"};
+const nomes={mes:"Favoritas do mês",novas:"Novidades",antigas:"Esquecidas",artista:"Foco num artista",pedido:"Seu pedido",descobertas:"Descobertas",retro:"Retrospectiva",radio:"Rádio da música",agora:"Seu som de agora"};
 function lista(ol,itens){ol.replaceChildren(...itens.map(([a,b],i)=>{const l=el("li");l.append(el("span","",i+1),el("span","elipse",a),el("span","sub",b));return l}))}
 function retro(){const r=S.retro?.[aba];if(!r)return;lista($("ra"),r.artistas.map(([a,n])=>[a,n+"x"]));lista($("rf"),r.faixas.map(([a,t])=>[t+" · "+a,""]))}
 function pintar(){

@@ -1,6 +1,6 @@
 """Cérebro do DJ: gosto (Last.fm), player (Pear Desktop), escolha das músicas e voz.
 O painel é o painel.py. Rodar este arquivo só executa o teste da lógica."""
-import datetime, difflib, hashlib, json, os, pathlib, random, re, subprocess, sys, threading, time
+import datetime, difflib, hashlib, itertools, json, os, pathlib, random, re, subprocess, sys, threading, time
 import unicodedata, urllib.error, urllib.parse, urllib.request
 
 APPDATA = pathlib.Path(os.environ["APPDATA"])
@@ -178,16 +178,19 @@ class Curador:
         self.artistas = fm.top_artistas("overall", 300)
         self.conhecidos = {norm(a) for a, _ in self.artistas}
         self.usadas = {chave(f) for f in fm.recentes()}
-        self.vez = 0
+        self.vez, self.momento = 0, None  # momento: o que você costuma ouvir em cada horário
+        self.agora = {}
 
     def filtrar(self, faixas, n, por_artista=1, livre=False):
-        saida, conta = [], {}
+        saida, conta, versoes = [], {}, set()
         for f in faixas:
             k = chave(f)
-            if not k[1] or k in self.usadas or conta.get(k[0], 0) >= por_artista or self.gosto.evita(f, livre):
+            base = k[0], norm(f[1].split(" - ")[0])  # "X" e "X - Slowed" são a mesma música
+            if not k[1] or k in self.usadas or base in versoes or conta.get(k[0], 0) >= por_artista or self.gosto.evita(f, livre):
                 continue
             conta[k[0]] = conta.get(k[0], 0) + 1
             self.usadas.add(k)
+            versoes.add(base)
             saida.append(f)
             if len(saida) == n:
                 break
@@ -195,11 +198,14 @@ class Curador:
 
     def embaralhar(self, x):
         """Sorteio em que o que você curte tende a vir antes."""
-        return sorted(x, key=lambda i: -self.rnd.random() ** (1 / self.gosto.peso(i)))
+        return sorted(x, key=lambda i: -self.rnd.random() ** (1 / self.peso(i)))
+
+    def peso(self, x):
+        return self.gosto.peso(x) * self.agora.get(norm(x if isinstance(x, str) else x[0]), 1)
 
     def semente(self):
         nomes, pesos = zip(*self.artistas[:40])
-        return self.rnd.choices(nomes, [p * self.gosto.peso(n) for n, p in zip(nomes, pesos)])[0]
+        return self.rnd.choices(nomes, [p * self.peso(n) for n, p in zip(nomes, pesos)])[0]
 
     def novidades(self, semente, n):
         novos = [a for a in self.fm.parecidos(semente, 30) if norm(a) not in self.conhecidos]
@@ -216,6 +222,8 @@ class Curador:
 
     def bloco(self, n, tipo=None):
         """Devolve (clima, fala, faixas). Sem tipo, alterna os climas."""
+        hora = datetime.datetime.now()
+        self.agora = self.momento.fatores(hora) if self.momento else {}
         for tentativa in range(12):
             if tentativa or not tipo:
                 tipo = CLIMAS[self.vez % len(CLIMAS)]
@@ -223,6 +231,8 @@ class Curador:
             s, extra = self.semente(), ""
             if tipo == "mes":
                 fx = self.filtrar(self.embaralhar(self.mes[:50]), n)
+            elif tipo == "agora":
+                fx = self.filtrar(self.embaralhar(self.momento.faixas(hora) if self.momento else []), n)
             elif tipo == "novas":
                 fx = self.novidades(s, n)
             elif tipo == "antigas":
@@ -237,18 +247,37 @@ class Curador:
                 return tipo, self.rnd.choice(FALAS[tipo]).format(s=s) + extra, fx
         return None, "", []
 
+    def radio(self, artista, titulo, n):
+        """Na linha de uma música: metade de artistas que você já ouve, metade novidade."""
+        r = self.fm.get("track.getSimilar", artist=artista, track=titulo, limit=100, autocorrect=1)
+        todas = [(t["artist"]["name"], t["name"]) for t in r.get("similartracks", {}).get("track", [])][:60]
+        self.usadas.add(chave((artista, titulo)))
+        novas = self.filtrar(self.embaralhar(f for f in todas if norm(f[0]) not in self.conhecidos), n - n // 2)
+        suas = self.filtrar(self.embaralhar(f for f in todas if norm(f[0]) in self.conhecidos), n - len(novas), 2)
+        faixas = [f for par in itertools.zip_longest(suas, novas) for f in par if f]
+        if len(faixas) < n:  # música pouco conhecida: vai pelo artista e, se nem ele tiver parecidos, pelo estilo
+            faixas += self.do_artista(artista, n - len(faixas), livre=True)
+        if len(faixas) < n // 2:
+            tags = self.fm.get("artist.getTopTags", artist=artista, autocorrect=1).get("toptags", {}).get("tag", [])
+            for t in tags[:2]:
+                faixas += self.filtrar(self.embaralhar(self.da_tag(t["name"])), n - len(faixas))
+        return faixas[:n]
+
+    def da_tag(self, tag):
+        r = self.fm.get("tag.getTopTracks", tag=tag, limit=100)
+        return [(t["artist"]["name"], t["name"]) for t in r.get("tracks", {}).get("track", [])]
+
     def pedido(self, texto, n):
         """Gênero conhecido vira busca por tag; o resto é tratado como artista."""
         tag = GENEROS.get(norm(texto))
         if tag:
-            r = self.fm.get("tag.getTopTracks", tag=tag, limit=100)
-            todas = [(t["artist"]["name"], t["name"]) for t in r.get("tracks", {}).get("track", [])]
-            return self.filtrar(self.embaralhar(todas), n)
+            return self.filtrar(self.embaralhar(self.da_tag(tag)), n)
         return self.do_artista(texto, n, livre=True)  # você pediu: não filtra artista
 
 
-CLIMAS = ("mes", "novas", "antigas", "artista")
+CLIMAS = ("agora", "mes", "novas", "antigas", "artista")
 FALAS = {
+    "agora": ["Nesse horário você costuma ir por aqui.", "Já conheço sua rotina: separei o som dessa hora.", "Seu som de sempre pra essa hora do dia."],
     "mes": ["Bora com o que você mais tem ouvido ultimamente.", "Essas não saem do seu fone esse mês.",
             "Vamos no seguro: as suas favoritas do momento."],
     "novas": ["Hora de descobrir coisa nova. Separei isso porque você curte {s}.",
@@ -449,6 +478,14 @@ def teste():
     assert novo().bloco(4, "antigas")[0] == "antigas"
     assert {a for a, _ in novo().bloco(4, "antigas")[2]} == {"C", "D"}
     assert novo().pedido("Bossa", 3) == [("J", "jazz bossa nova")]
+
+    class ComParecidas(Falso):
+        def get(self, m, **k): return {"similartracks": {"track": [{"artist": {"name": a}, "name": a + "9"} for a in "ABXYZ"]}} if m == "track.getSimilar" else {}
+    c = Curador(ComParecidas(), random.Random(1))
+    fx = c.radio("Semente", "s", 4)
+    assert len(fx) == 4 and {fx[0][0], fx[2][0]} == {"A", "B"} and not {fx[1][0], fx[3][0]} & {"A", "B"}  # intercala suas e novas
+    c.agora = {"x": 3}
+    assert c.peso("X") == 3 and c.peso(("Y", "y")) == 1
 
     g = Gosto()
     for _ in range(3):
