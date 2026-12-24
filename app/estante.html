@@ -32,6 +32,16 @@ section{margin-top:40px}h2{font-size:20px;font-weight:700}h2+p{color:var(--t2);f
 .n3{--rotulo:radial-gradient(circle,#111 0 2%,#3a1d05 2.6% 17%,#0000 17.5%);--cor:conic-gradient(#a8741a,#ffe08a,#b9831f,#f6cf66,#96640f,#ffe9a6,#bd8a28,#a8741a)}
 .n4{--rotulo:radial-gradient(circle,#111 0 2%,#fff 2.6% 17%,#0000 17.5%);--cor:conic-gradient(#ff8ac2,#ffd27a,#b7ff9a,#7fe9ff,#a79bff,#ff8ac2,#ffd27a,#7fe9ff,#ff8ac2)}
 
+.abas{display:flex;gap:8px;margin-top:22px}.abas button{border-radius:99px;padding:8px 18px;font-weight:650;background:#ffffff14}.abas button:hover{background:#ffffff26}.abas button[aria-selected=true]{background:#fff;color:#111}
+#cq{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,400px),1fr));gap:30px 48px;margin-top:34px;max-width:1240px}#cq[hidden],#lugar[hidden]{display:none}
+.cq{display:grid;grid-template-columns:92px minmax(0,1fr);gap:20px;align-items:center}
+.pr{position:relative;width:92px;height:92px;display:grid;place-items:center}.pr img{width:88px;height:88px;filter:drop-shadow(0 2px 3px #000a);rotate:-7deg;transition:rotate .35s cubic-bezier(.2,.9,.3,1.4),scale .35s cubic-bezier(.2,.9,.3,1.4)}
+.pr .disco{--l:88px;position:relative;left:0;top:0;scale:1;background:var(--rotulo),var(--sulco),var(--cor);--selo:#f1ece2;transition:rotate .6s cubic-bezier(.2,.8,.3,1)}
+.cq:hover .pr img{rotate:5deg;scale:1.07}.cq:hover .pr .disco{rotate:80deg}
+.cq.falta .pr>*{filter:grayscale(1) brightness(.55);opacity:.55}
+.cq h2{font-size:17px}.cq p{color:var(--t2);font-size:14px;margin-top:2px}.cq .barra{margin-top:9px}.cq small{display:block;color:var(--t2);font-size:13px;margin-top:6px;font-variant-numeric:tabular-nums}
+.cq button{margin-top:9px;border-radius:99px;padding:7px 16px;font-size:14px;font-weight:650;background:#ffffff1f}.cq button:hover{background:#ffffff33}.cq button[aria-pressed=true]{background:var(--v);color:#111}
+
 dialog{border:0;padding:0;margin:auto;border-radius:16px;width:min(780px,94vw);max-height:92vh;background:var(--p2);color:#fff;box-shadow:0 30px 90px #000c;overflow:auto;scrollbar-width:thin}
 dialog::backdrop{background:#000b}dialog:focus{outline:none}
 .ficha{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr)}
@@ -47,14 +57,14 @@ ol{list-style:none;padding:0;margin:16px 0 20px}li{display:flex;justify-content:
 @media(max-width:640px){main{padding:24px 20px}.ficha{grid-template-columns:minmax(0,1fr)}.texto{padding:0 24px 24px}.mesa{--l:170px;padding:24px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
-<main><header><h1>Sua estante</h1><p id="frase" role="status">Arrumando os discos...</p></header><div id="lugar"></div></main>
+<main><header><h1>Sua estante</h1><p id="frase" role="status">Arrumando os discos...</p><div class="abas" role="tablist"><button role="tab" id="aD" aria-controls="lugar">Discos</button><button role="tab" id="aC" aria-controls="cq">Conquistas</button></div></header><div id="lugar" role="tabpanel" aria-labelledby="aD"></div><div id="cq" role="tabpanel" aria-labelledby="aC" hidden></div></main>
 <dialog id="d" aria-labelledby="dn"></dialog>
 <script>
 const $=i=>document.getElementById(i),K=new URLSearchParams(location.search).get("k"),d=$("d");
 const el=(t,c,...f)=>{const e=document.createElement(t);if(c)e.className=c;e.append(...f.filter(x=>x!=null));return e};
 const vz=n=>n.toLocaleString("pt-BR")+(n===1?" vez":" vezes");
 const NOMES=["Vinil preto","Vinil colorido","Disco de prata","Disco de ouro","Edição rara"],VIRA=["entrar","ganhar vinil colorido","virar disco de prata","virar disco de ouro","virar edição rara"];
-let R=null;
+let R=null,uso={disco:"",adesivos:[]},aba="discos",frase="Arrumando os discos...";
 // a cor mais viva da capa
 const cores=new Map(),corDe=id=>{if(!cores.has(id))cores.set(id,new Promise(ok=>{const i=new Image();i.crossOrigin="anonymous";i.onerror=()=>ok("");i.onload=()=>{
   const c=document.createElement("canvas");c.width=c.height=32;const x=c.getContext("2d",{willReadFrequently:true});x.drawImage(i,0,0,32,32);const p=x.getImageData(0,0,32,32).data,t=Array.from({length:18},()=>[0,0,0,0]);
@@ -78,23 +88,44 @@ function abrir(x){
 }
 d.onclick=e=>{if(e.target===d)d.close()};
 
+const usando=c=>c.premio.tipo==="cor"?uso.disco===c.id:uso.adesivos.includes(c.id);
+function trocarAba(a){aba=a;const c=a==="conquistas";$("aC").setAttribute("aria-selected",c);$("aD").setAttribute("aria-selected",!c);$("cq").hidden=!c;$("lugar").hidden=c;dizer()}
+function dizer(){
+  const v=R?.conquistas;if(aba!=="conquistas"||!v){$("frase").textContent=frase;return}
+  const n=v.filter(c=>c.quando).length,p=v.filter(c=>!c.quando).sort((a,b)=>b.tem/b.meta-a.tem/a.meta)[0];
+  $("frase").textContent=`Você tem ${n} de ${v.length} conquistas. `+(p?.tem?`A mais próxima é ${p.nome}: ${p.tem.toLocaleString("pt-BR")} de ${p.meta.toLocaleString("pt-BR")}.`:p?"Cada uma libera um adesivo ou uma cor de disco para o seu toca-discos.":"Você ganhou todas.");
+}
+function premiar(){
+  const foco=document.activeElement?.dataset?.cq;
+  $("cq").replaceChildren(...R.conquistas.map(c=>{
+    const p=c.premio;let d;if(p.tipo==="cor"){d=el("span","disco");d.style.setProperty("--cor",p.css.startsWith("#")?`linear-gradient(${p.css},${p.css})`:p.css)}else{d=el("img");d.src=p.img;d.alt=""}
+    const t=el("div","",el("h2","",c.nome),el("p","",c.como));
+    if(c.quando){const quando=new Date(c.quando*1000).toLocaleDateString("pt-BR",{day:"numeric",month:"long"});t.append(el("small","",`${p.nome}. Ganho em ${quando}.`));
+      if(parent!==window){const u=usando(c),b=el("button","",p.tipo==="cor"?(u?"Tirar do prato":"Usar este vinil"):u?"Descolar":"Colar no toca-discos");b.dataset.cq=c.id;b.setAttribute("aria-pressed",u);b.onclick=()=>parent.postMessage({premio:{id:c.id,...p}},"https://music.youtube.com");t.append(b)}
+    }else{const i=el("i");i.style.width=c.tem/c.meta*100+"%";t.append(el("div","barra",i),el("small","",`${c.tem.toLocaleString("pt-BR")} de ${c.meta.toLocaleString("pt-BR")}. Prêmio: ${p.nome}.`))}
+    return el("div","cq"+(c.quando?"":" falta"),el("div","pr",d),t)}));
+  if(foco)document.querySelector(`[data-cq="${CSS.escape(foco)}"]`)?.focus();
+  dizer();
+}
+$("aD").onclick=()=>trocarAba("discos");$("aC").onclick=()=>trocarAba("conquistas");trocarAba("discos");
+
 function montar(){
   const v=R.discos;
-  if(!v.length){$("frase").textContent="Ainda está vazia. Ouça um disco 3 vezes e ele aparece aqui.";$("lugar").replaceChildren();return}
+  if(!v.length){frase="Ainda está vazia. Ouça um disco 3 vezes e ele aparece aqui.";dizer();$("lugar").replaceChildren();return}
   const perto=v.filter(x=>x.falta).sort((a,b)=>a.falta/R.niveis[a.nivel+1]-b.falta/R.niveis[b.nivel+1]||b.vezes-a.vezes)[0];
-  $("frase").textContent=`${v.length} ${v.length===1?"disco":"discos"}.`+(perto?` ${perto.falta===1?"Falta 1 escuta":`Faltam ${perto.falta} escutas`} para ${perto.nome} ${VIRA[perto.nivel+1]}.`:"");
+  frase=`${v.length} ${v.length===1?"disco":"discos"}.`+(perto?` ${perto.falta===1?"Falta 1 escuta":`Faltam ${perto.falta} escutas`} para ${perto.nome} ${VIRA[perto.nivel+1]}.`:"");dizer();
   $("lugar").replaceChildren(...[4,3,2,1,0].map(n=>{const g=v.filter(x=>x.nivel===n);if(!g.length)return"";
     return el("section","",el("h2","",NOMES[n]),el("p","",`A partir de ${R.niveis[n]} escutas`),el("div","prateleira",...g.map(x=>{const b=el("button","item",conjunto(x),el("span","nome",x.nome),el("span","quem",`${x.artista}, ${vz(x.vezes)}`));b.dataset.id=x.id;b.onclick=()=>abrir(R.discos.find(y=>y.id===x.id)||x);vestir(b,x);return b})))}));
 }
 async function ler(){
   let r,j;try{r=await fetch("/estante/dados",{headers:{"X-Chave":K}});j=await r.json()}catch{j={erro:"O DJ foi encerrado. Abra o YT Music de novo."}}
-  if(!r?.ok){$("frase").textContent=j.erro;return setTimeout(ler,4000)}
+  if(!r?.ok){frase=j.erro;dizer();return setTimeout(ler,4000)}
   const lugares=x=>JSON.stringify(x?.discos.map(y=>[y.id,y.vezes])),novo=lugares(R)!==lugares(j);
-  const antes=new Map(R?.discos.map(x=>[x.id,x.capa]));R=j;
+  const antes=new Map(R?.discos.map(x=>[x.id,x.capa])),mudou=JSON.stringify(R?.conquistas)!==JSON.stringify(j.conquistas);R=j;if(mudou)premiar();
   if(novo)montar();else for(const x of j.discos)if(x.capa!==antes.get(x.id)){const b=document.querySelector(`[data-id="${CSS.escape(x.id)}"]`);if(b)vestir(b,x)}
   setTimeout(ler,j.buscando?2000:30000);  // as capas vão chegando
 }
-addEventListener("message",e=>{if(e.origin!=="https://music.youtube.com"||!e.data?.fundo)return;for(const [k,v] of [["--fundo",e.data.fundo],["--p",e.data.base],["--p2",e.data.alto],["--v",e.data.cor]])document.documentElement.style.setProperty(k,v)});
+addEventListener("message",e=>{if(e.origin!=="https://music.youtube.com"||!e.data?.fundo)return;for(const [k,v] of [["--fundo",e.data.fundo],["--p",e.data.base],["--p2",e.data.alto],["--v",e.data.cor]])document.documentElement.style.setProperty(k,v);if(e.data.uso&&JSON.stringify(uso)!==JSON.stringify(e.data.uso)){uso=e.data.uso;if(R)premiar()}if(e.data.aba)trocarAba(e.data.aba)});
 ler();
 </script>
 </html>

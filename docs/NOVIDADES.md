@@ -1,5 +1,11 @@
 # Novidades
 
+## 1.2
+
+- **Conquistas:** 12 metas de música e de CS2, na aba nova da Estante
+- **Prêmios para o toca-discos:** cada conquista libera um adesivo ou uma cor de disco
+- O que você já ouviu conta, então algumas podem vir prontas
+
 ## 1.1
 
 - **Tela inicial mais viva:** passe o mouse num disco e ele salta para a frente, com o vinil espiando da capa

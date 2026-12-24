@@ -1,7 +1,7 @@
 """Painel do DJ: motor em segundo plano + página local aberta como janela de app."""
 import ctypes, datetime, hmac, json, os, pathlib, queue, secrets, subprocess, sys, threading, time, urllib.error, urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-import atualizar, dj, estante, jogos, momento, partida, retro
+import atualizar, conquistas, dj, estante, jogos, momento, partida, retro
 
 PORTA = 26540
 PASTA = pathlib.Path(__file__).parent
@@ -39,6 +39,7 @@ class Motor(threading.Thread):
         self.momento, self.radio, self.marco, self.resumido = None, None, {"n": 0, "texto": ""}, (0, {})
         self.nova = {"versao": atualizar.versao(), "nova": "", "notas": "", "estado": "", "erro": "", "feito": atualizar.recado()}
         self.partida, self.estante = partida.Partida(DADOS / "sorte.json"), None
+        self.conquistas = conquistas.Conquistas(DADOS / "conquistas.json")
         self.gosto, self.mapa, self.pulo_meu = dj.Gosto(DADOS / "gosto.json"), {}, False
         self.st["gosto"] = self.gosto.resumo()
 
@@ -85,6 +86,7 @@ class Motor(threading.Thread):
                 h = retro.historico(fm)
                 self.momento = self.cur.momento = momento.Momento(h)
                 self.estante = estante.Estante(h, DADOS / "capas.json")
+                self.premiar()
             except RuntimeError:  # sem o histórico o DJ funciona igual, só não sabe a hora
                 pass
             self.st["mixes"] = [a for a, _ in fm.top_artistas("1month", 6)]
@@ -146,6 +148,7 @@ class Motor(threading.Thread):
                     self.resumido = 0, {}
                 if "ouviu" in ev and self.estante and all(s["faixa"]):
                     self.avisar(self.estante.ouviu(*s["faixa"], s["disco"]))
+                    self.premiar()
                 self.st["gosto"] = self.gosto.resumo()
             self.pulo_meu = False
             a = m.get("artist") or ""
@@ -160,6 +163,10 @@ class Motor(threading.Thread):
             if s["ouvido"] == 2 or s["ouvido"] % 5 == 0:
                 s["depois"] = (self.pear.req("GET", "/api/v1/like-state") or {}).get("state")
                 s["antes"] = s["antes"] or s["depois"]
+
+    def premiar(self):
+        if self.estante:
+            self.conquistas.conferir(self.estante, self.partida.contas)
 
     def avisar(self, texto):
         if texto:
@@ -227,7 +234,7 @@ class Motor(threading.Thread):
         if self.momento and time.time() - quando > 300:
             r = self.momento.resumo(datetime.datetime.now())
             self.resumido = time.time(), r
-        return {**r, "pronto": bool(self.cur), "marco": self.marco, "partida": self.partida.fim, "atualizacao": self.nova, **{k: self.st[k] for k in ("dj", "clima", "ocupado", "erro")}}
+        return {**r, "pronto": bool(self.cur), "marco": self.marco, "partida": self.partida.fim, "conquistas": self.conquistas.nomes(), "atualizacao": self.nova, **{k: self.st[k] for k in ("dj", "clima", "ocupado", "erro")}}
 
     def novo_bloco(self, tipo=None):
         if self.radio and self.bloco_radio(6):
@@ -336,7 +343,7 @@ class Motor(threading.Thread):
     def ver_estante(self):
         if not self.estante:
             raise RuntimeError(self.st["erro"] or "O DJ ainda está conectando. Tente de novo em alguns segundos.")
-        r = self.estante.dados()
+        r = {**self.estante.dados(), "conquistas": self.conquistas.dados()}
         if not r["buscando"] and any(not d["capa"] and d["id"] not in self.estante.semcapa for d in r["discos"]):
             threading.Thread(target=self.estante.buscar_capas, args=(self.pear,), daemon=True).start()
             r["buscando"] = True
@@ -366,6 +373,9 @@ class Motor(threading.Thread):
             self.st["nivel"] = max(5, min(100, int(arg)))
         elif cmd in ("procurar", "atualizar"):
             threading.Thread(target=self.procurar_versao if cmd == "procurar" else self.baixar_versao, daemon=True).start()
+        elif cmd == "feito" and arg in conquistas.FEITOS:
+            self.conquistas.fez(arg)
+            self.premiar()
         elif cmd == "zerar":
             self.gosto.zerar()
             self.st["gosto"] = self.gosto.resumo()
@@ -467,7 +477,10 @@ class Web(BaseHTTPRequestHandler):
             certo = False
         if certo:
             motor.jogos.receber(d)
+            antes = motor.partida.fim["n"], motor.partida.mvp
             motor.partida.receber(d)
+            if antes != (motor.partida.fim["n"], motor.partida.mvp):
+                motor.premiar()
         self.responder(200 if certo else 403)
 
     def do_POST(self):

@@ -4,11 +4,11 @@
 export function ajustes() {
   if (window.djAjustes || location.host !== "music.youtube.com") return;
   const velho = (k) => localStorage.getItem("dj-" + k);
-  const padrao = { fundo: "preto", cor: "capa", barra: "ritmo", vinil: true, estilo: "fosco", giro: 8, letra: true, troca: true, fim: 6, pulo: true, nivelar: true, eq: "natural", mini: false, inicio: true, chiado: true, kit: true };
+  const padrao = { fundo: "preto", cor: "capa", barra: "ritmo", vinil: true, estilo: "fosco", giro: 8, letra: true, troca: true, fim: 6, pulo: true, nivelar: true, eq: "natural", mini: false, inicio: true, chiado: true, kit: true, disco: {}, adesivos: [] };
   let salvo = { vinil: velho("vinil") !== "0", letra: velho("letra") !== "0", estilo: velho("estilo") || "fosco" };
   try { salvo = JSON.parse(velho("ajustes")) || salvo; } catch { /* arquivo de ajustes ruim: volta ao padrão */ }
   const v = { ...padrao };
-  for (const k in padrao) if (typeof salvo[k] === typeof padrao[k]) v[k] = salvo[k];
+  for (const k in padrao) if (salvo[k] !== null && typeof salvo[k] === typeof padrao[k] && Array.isArray(salvo[k]) === Array.isArray(padrao[k])) v[k] = salvo[k];
   // fundo, superfície, destaque, destaque ao passar o mouse
   const FUNDOS = { preto: ["#000", "#121212", "#1f1f1f", "#2a2a2a"], cafe: ["#140d09", "#1f1510", "#2d201a", "#3a2a22"], neon: ["#0a0518", "#140b2a", "#21143f", "#2e1d55"],
     mar: ["#04141b", "#0a2029", "#12303c", "#1a3f4e"], grafite: ["#1a1b1d", "#232427", "#2f3135", "#3b3d42"],
@@ -162,7 +162,8 @@ export function aparencia() {
         grupo("Estilo do vinil", "cartoes", 4, ...Object.entries(estilos).map(([k, [n, b]]) => { const t = el("span", { class: "toca" }); t.style.setProperty("--b", b); return opcao("estilo", k, "cartao", n, t, n); })),
         el("div", { class: "rot", style: "margin-top:14px" }, "Velocidade do giro"),
         grupo("Velocidade do giro", "seg", 3, opcao("giro", 14, "", "Devagar", "Devagar"), opcao("giro", 8, "", "Normal", "Normal"), opcao("giro", 1.8, "", "Real (33 rpm)", "Real (33 rpm)")),
-        chave("troca", "Animar a troca de disco"), chave("chiado", "Chiado do vinil", "Estalinhos bem baixos e o som da agulha descendo.")),
+        chave("troca", "Animar a troca de disco"), chave("chiado", "Chiado do vinil", "Estalinhos bem baixos e o som da agulha descendo."),
+        el("button", { class: "volta", style: "margin-top:12px", onclick: () => { abrir(false); window.djMenu?.conquistas(); } }, "Adesivos e cores de disco"), el("p", { class: "dica" }, "Você ganha com as conquistas, na Estante.")),
       secao("Passagem entre músicas", el("div", { class: "rot" }, "Sobreposição no fim", valor), fim, mix, dicaFim, chave("pulo", "Suavizar também quando eu pulo")),
       secao("Som", grupo("Som", "seg", 4, ...Object.entries(SONS).map(([k, [n]]) => opcao("eq", k, "", n, n))), dicaSom,
         chave("nivelar", "Mesmo volume em todas", "Música baixa sobe, música estourada desce.")),

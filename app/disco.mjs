@@ -48,6 +48,9 @@ export function disco() {
     const i = onde();
     if (i < 0) { if (Date.now() - A.visto > (A.i < 0 ? 20000 : 4000)) { clearTimeout(A.relogio); A = null; avisar(); } return; }  // foi ouvir outra coisa
     const antes = A.i; A.visto = Date.now(); A.i = i;
+    const v = document.querySelector("video");
+    if (v?.duration && v.currentTime > v.duration * .8) A.ouvidas.add(i);
+    if (!A.contou && A.faixas.length > 3 && A.ouvidas.size === A.faixas.length) { A.contou = true; window.djPonte?.pedir("feito", "disco"); }  // ouviu o disco inteiro
     if (i < A.vira) A.virado = false;
     if (A.vira > 0 && i === A.vira && antes === i - 1 && !A.virado) {  // acabou o lado A
       A.virado = A.esperando = true; A.desde = Date.now(); mp().pauseVideo();
@@ -86,7 +89,7 @@ export function disco() {
         if (faixas.length < 2 || !lista) return window.djAviso?.(faixas.length ? "Esse é um single, não tem outro lado para ouvir." : "Não achei o disco inteiro no YouTube Music.");
         await Promise.race([window.djPonte?.pedir("parar"), new Promise((ok) => setTimeout(ok, 3000))]);  // o DJ não pode enfiar outras músicas no meio
         clearTimeout(A?.relogio);
-        A = { nome: d.nome, faixas, lista, vira: metade(faixas), i: -1, visto: Date.now(), virado: false, esperando: false };
+        A = { nome: d.nome, faixas, lista, vira: metade(faixas), i: -1, visto: Date.now(), virado: false, esperando: false, ouvidas: new Set() };
         document.querySelector("ytmusic-app").dispatchEvent(new CustomEvent("yt-navigate", { bubbles: true, composed: true, detail: { endpoint: { watchEndpoint: { videoId: faixas[0].id, playlistId: lista } } } }));
         window.djAviso?.(A.vira > 0 ? `${d.nome}: ${A.vira} faixas no lado A, ${faixas.length - A.vira} no lado B` : `${d.nome}: ${faixas.length} faixas`);
       } catch (e) { console.error("Disco:", e); window.djAviso?.("Não consegui abrir esse disco agora."); } finally { indo = false; }

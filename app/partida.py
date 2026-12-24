@@ -15,10 +15,12 @@ def nome_mapa(x):
 class Partida:
     def __init__(self, arq=None):
         self.arq, self.trava, self.sinal = arq, threading.RLock(), threading.Condition()
+        self.contas = {"vitorias": {}, "seguidas": 0, "melhor": 0, "mvps": 0}  # para as conquistas
         self.musicas, self.ultima, self.cartao = {}, "", None  # chave: [artista, música, rounds ganhos, rounds]
         try:
             salvo = json.loads(arq.read_text(encoding="utf-8"))
             self.musicas, self.ultima, self.cartao = salvo["musicas"], salvo["ultima"], salvo.get("cartao")
+            self.contas.update(salvo.get("contas") or {})
         except (AttributeError, OSError, ValueError, KeyError):
             pass
         self.mvp, self.fim = 0, {"n": 0, "texto": ""}
@@ -50,6 +52,8 @@ class Partida:
                         with self.sinal:
                             self.mvp += 1
                             self.sinal.notify_all()
+                        self.contas["mvps"] += mvps - self.mvps
+                        self.salvar()
                     self.mvps = max(mvps, self.mvps or 0)  # um aviso atrasado não conta o mesmo MVP duas vezes
             r = d.get("round") or {}
             if r.get("phase") == "live" and not self.ao_vivo:
@@ -98,6 +102,13 @@ class Partida:
         if boas:
             _, t, g, n = boas[0]
             self.ultima = f"{placar}Com {t}, você ganhou {g} de {n} rounds."
+        if None not in (meu, deles):
+            c, ganhou = self.contas, meu > deles
+            c["seguidas"] = c["seguidas"] + 1 if ganhou else 0
+            c["melhor"] = max(c["melhor"], c["seguidas"])
+            for k, m in self.desta.items():
+                if ganhou and m[3] >= 2:
+                    c["vitorias"][k] = c["vitorias"].get(k, 0) + 1
         tocadas = list(self.desta)
         self.cartao = {"mapa": nome_mapa(mapa.get("name")), "meu": meu, "deles": deles, "quando": int(time.time()), "stats": dict(self.stats),
                        "rounds": [[g, tocadas.index(k) if k else -1] for g, k in self.rounds],
@@ -109,7 +120,7 @@ class Partida:
     def salvar(self):
         if self.arq:
             tmp = self.arq.with_suffix(".tmp")
-            tmp.write_text(json.dumps({"musicas": self.musicas, "ultima": self.ultima, "cartao": self.cartao}, ensure_ascii=False), encoding="utf-8")
+            tmp.write_text(json.dumps({"musicas": self.musicas, "ultima": self.ultima, "cartao": self.cartao, "contas": self.contas}, ensure_ascii=False), encoding="utf-8")
             os.replace(tmp, self.arq)
 
     def ranking(self, n=5):
@@ -142,13 +153,14 @@ def teste():
     p.receber(d("over", mapa="gameover", rnd=7, mvps=2, venceu="CT", ct=13, t=8))
     assert p.mvp == 2 and p.fim == {"n": 1, "texto": "Vitória por 13 a 8. Com Hateful, você ganhou 3 de 4 rounds."}, p.fim
     p.receber(d("over", mapa="gameover", rnd=7, mvps=2)); assert p.fim["n"] == 1
+    assert p.contas == {"vitorias": {"clash|hateful": 1, "clash|lost": 1}, "seguidas": 1, "melhor": 1, "mvps": 2}, p.contas
     c = p.cartao
     assert (c["mapa"], c["meu"], c["deles"], c["sorte"], c["musicas"][0]["id"]) == ("Dust II", 13, 8, 0, "idHateful"), c
     assert c["rounds"] == [[True, 0], [True, 0], [False, 0], [False, 1], [False, 1], [True, 0]] and c["stats"]["kills"] == 22
     p.receber(d("over", mapa="gameover", rnd=7, mvps=3)); assert p.cartao["stats"]["mvps"] == 3 and p.mvp == 3; p.mvp = 2
     s = Partida()  # sem música ainda tem placar
     for i in (1, 2, 3): s.receber(d(rnd=i)); s.receber(d("over", rnd=i + 1, venceu="T"))
-    s.receber(d("over", mapa="gameover", rnd=4, ct=1, t=2)); assert s.fim["texto"] == "Derrota por 1 a 2." and s.cartao["sorte"] == -1
+    s.receber(d("over", mapa="gameover", rnd=4, ct=1, t=2)); assert s.fim["texto"] == "Derrota por 1 a 2." and s.cartao["sorte"] == -1 and s.contas["melhor"] == 0
     assert [x["t"] for x in p.ranking()["top"]] == ["Hateful"]  # Lost só tem 2 rounds
     p.receber({"provider": {"steamid": "1"}, "player": {"steamid": "1", "activity": "menu"}}); assert not p.desta and p.mvps is None
     p.receber(d("live", mvps=5)); assert p.mvp == 2  # entrou no meio: só conta dali em diante

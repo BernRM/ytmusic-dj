@@ -45,7 +45,7 @@ export default async function ({ window: janela }) {
         const ler = async (rota) => (await fetch(origin + rota, { headers: h, signal: AbortSignal.timeout(5000) })).json();
         if (["resumo", "partida"].includes(p.cmd)) r = await ler("/" + p.cmd);
         else if (p.cmd === "reiniciar") { if ((await ler("/resumo")).atualizacao.estado === "pronto") { setTimeout(() => app.exit(0), 4000); app.quit(); } }  // o instalador espera fechar
-        else if (["radio", "parar", "procurar", "atualizar"].includes(p.cmd) || (p.cmd === "clima" && p.arg === "agora")) r = (await fetch(origin + "/cmd", { method: "POST", headers: h, body: JSON.stringify({ cmd: p.cmd, arg: p.arg }), signal: AbortSignal.timeout(5000) })).ok;
+        else if (["radio", "parar", "procurar", "atualizar"].includes(p.cmd) || (p.cmd === "clima" && p.arg === "agora") || (p.cmd === "feito" && ["disco", "virada"].includes(p.arg))) r = (await fetch(origin + "/cmd", { method: "POST", headers: h, body: JSON.stringify({ cmd: p.cmd, arg: p.arg }), signal: AbortSignal.timeout(5000) })).ok;
       } catch (e) { console.error("DJ (ponte):", e.name); }
       rodar((id, x) => window.djPonte.responder(id, x), p.id, r);
     }
@@ -83,15 +83,16 @@ function ponte() {
 function menu() {
   if (window.djMenu || location.host !== "music.youtube.com") return;
   const quadros = {};  // uma página por item: DJ, Estante e Retrospectiva
-  let quadro = null, aberto = "", url = "";
+  let quadro = null, aberto = "", url = "", aba = "";
   const endereco = (nome) => (nome === "dj" ? url : url.replace("/?", `/${nome}?`));
   const vestirQuadro = (q) => {  // manda as cores do tema para dentro
     const c = getComputedStyle(document.documentElement), p = (n, d) => c.getPropertyValue(n).trim() || d;
-    if (url) q.contentWindow?.postMessage({ fundo: p("--dj-fundo", "#000"), base: p("--dj-base", "#121212"), alto: p("--dj-alto", "#1f1f1f"), cor: p("--dj-cor", "#1ed760") }, new URL(url).origin);
+    if (url) q.contentWindow?.postMessage({ fundo: p("--dj-fundo", "#000"), base: p("--dj-base", "#121212"), alto: p("--dj-alto", "#1f1f1f"), cor: p("--dj-cor", "#1ed760"), aba, uso: { disco: djAjustes.v.disco.id, adesivos: djAjustes.v.adesivos.map((x) => x.id) } }, new URL(url).origin);
   };
   const vestirTodos = () => Object.values(quadros).forEach(vestirQuadro);
   addEventListener("dj-ajuste", () => setTimeout(vestirTodos)); document.addEventListener("dj-capa", vestirTodos);
-  window.djMenu = { ligar(u) { url = u; setTimeout(conferir, 9000); for (const n in quadros) quadros[n].src = endereco(n); } };
+  window.djMenu = { ligar(u) { url = u; setTimeout(conferir, 9000); for (const n in quadros) quadros[n].src = endereco(n); },
+    conquistas() { aba = "conquistas"; abrir("estante"); vestirQuadro(quadro); setTimeout(() => { aba = ""; }, 4000); } };  // se a página ainda está abrindo, ela recebe a aba ao carregar
   const estilo = document.createElement("style");
   estilo.textContent = `
     .dj-item{display:flex;align-items:center;gap:20px;width:100%;height:48px;margin:0;padding:0 16px;border:0;border-radius:6px;background:none;color:#fff;font:500 16px "Segoe UI Variable Text","Segoe UI",sans-serif;cursor:pointer;text-align:left}
@@ -116,7 +117,14 @@ function menu() {
   addEventListener("message", (e) => { if (url && e.origin === new URL(url).origin && e.data) receber(e.data); });
   const receber = (x) => {  // botões no painel do DJ e na estante
     if (x === "kit") window.djKit?.abrir(); else if (x === "placar") window.djCartao?.abrir("jogo");
+    else if (x.premio) usar(x.premio);
     else if (typeof x.disco?.nome === "string") { abrir(""); window.djDisco?.tocar({ artista: String(x.disco.artista), nome: x.disco.nome, faixa: String(x.disco.faixa) }); }
+  };
+  const usar = ({ tipo, id, css, img }) => {  // liga ou desliga um prêmio
+    const { disco, adesivos } = djAjustes.v;
+    if (tipo === "cor") djAjustes.mudar({ disco: disco.id === id ? {} : { id: String(id), css: String(css) } });
+    else if (adesivos.some((x) => x.id === id)) djAjustes.mudar({ adesivos: adesivos.filter((x) => x.id !== id) });
+    else djAjustes.mudar({ adesivos: [...adesivos, { id: String(id), img: String(img) }].slice(-3) });  // cabem 3: o mais antigo sai
   };
   const medir = () => {
     if (!aberto) return;
@@ -187,6 +195,14 @@ function menu() {
     if (marcoVisto === null) marcoVisto = r.marco.n;  // recarregar a página não repete o aviso
     if (r.marco.n > marcoVisto) { marcoVisto = r.marco.n; avisar(r.marco.texto, true); }
     partidaVista ??= r.partida.n;
+    // quantas conquistas você já viu fica guardado, então nenhuma passa sem aviso; no meio do jogo, espera você voltar
+    const vistas = +localStorage.getItem("dj-conquistas") || 0, novas = r.conquistas?.slice(vistas) || [];
+    if (r.conquistas && r.conquistas.length < vistas) localStorage.setItem("dj-conquistas", r.conquistas.length);
+    if (novas.length && document.hasFocus()) {
+      localStorage.setItem("dj-conquistas", r.conquistas.length); setTimeout(conferir, 15000);
+      avisar(novas.length === 1 ? `Conquista: ${novas[0]}. Você ganhou um prêmio.` : vistas ? `${novas.length} conquistas novas: ${novas.join(", ")}` : `Você já tem ${novas.length} conquistas, e cada uma dá um prêmio`, true, ["Ver", () => window.djMenu.conquistas()]);
+      nova = r.atualizacao.nova; pintarRadio(); return r;  // um aviso de cada vez
+    }
     if (r.partida.n > partidaVista && document.hasFocus()) { partidaVista = r.partida.n; avisar(r.partida.texto, true, ["Ver cartão", () => window.djCartao?.abrir("jogo")]); }  // espera você sair do jogo para mostrar
     if (r.atualizacao.feito && !contou) { contou = true; avisar(r.atualizacao.feito, true); }
     nova = r.atualizacao.nova; pintarRadio(); return r;
@@ -261,6 +277,11 @@ function vinil() {
     #vn-prato::before{content:"";position:absolute;inset:1.6%;border-radius:50%;background:radial-gradient(circle,#d8d8d8 0 1.1%,#0000 1.2%),repeating-radial-gradient(circle,#1d1d1d 0 6px,#262626 6px 12px)}
     #vn-disco{inset:1.6%;background:repeating-radial-gradient(circle,#0c0c0c 0 1.5px,#1b1b1b 1.5px 3px);animation:vn-gira var(--giro,8s) linear infinite}
     #vn-disco::before{content:"";position:absolute;inset:0;border-radius:50%;background:radial-gradient(circle,transparent 0 45%,#0a0a0a 45% 45.8%,transparent 45.8% 57%,#0a0a0a 57% 57.7%,transparent 57.7% 69.3%,#080808 69.3%)}
+    #vn[data-cor] #vn-disco{background:repeating-radial-gradient(circle,#0004 0 1.5px,#0000 1.5px 3px),var(--vinil)}
+    #vn[data-cor] #vn-disco::before{background:radial-gradient(circle,transparent 0 45%,#0005 45% 45.8%,transparent 45.8% 57%,#0005 57% 57.7%,transparent 57.7% 69.3%,#0005 69.3%)}
+    .vn-adesivo{position:absolute;width:14%;height:14%;filter:drop-shadow(0 1px 1.5px #0009);rotate:var(--g);pointer-events:none}
+    .vn-adesivo:nth-of-type(1){right:1.5%;bottom:2.5%;--g:11deg}.vn-adesivo:nth-of-type(2){right:.5%;bottom:17.5%;--g:-13deg}.vn-adesivo:nth-of-type(3){left:1.5%;bottom:2.5%;--g:-8deg}
+    #vn:has(.vn-adesivo:nth-of-type(3):not([hidden])) #vn-album{bottom:18%}
     #vn-selo{inset:32%;background:#333 center/cover;box-shadow:0 0 0 3px #0a0a0a,inset 0 0 0 1px #fff3}
     #vn-selo::after{content:"";position:absolute;inset:47%;border-radius:50%;background:#d8d8d8;box-shadow:0 0 0 1px #0009,0 1px 3px #000}
     #vn-brilho{inset:1.6%;background:conic-gradient(from 20deg,transparent 0 6%,#ffffff24 11%,transparent 17% 50%,#ffffff1c 60%,transparent 67%);-webkit-mask:radial-gradient(circle,transparent 26%,#000 26.5%);mask:radial-gradient(circle,transparent 26%,#000 26.5%)}
@@ -332,6 +353,7 @@ function vinil() {
   const vira = el("div", "vn-vira", prato), disco = el("div", "vn-disco", vira), selo = el("div", "vn-selo", disco);
   const ladoB = el("div", "vn-lado", selo); el("b", "", ladoB).textContent = "B"; const ladoNome = el("span", "", ladoB), album = el("div", "vn-album", vn);
   el("div", "vn-brilho", prato);
+  const adesivos = [0, 1, 2].map(() => { const i = el("img", "", mesa); i.className = "vn-adesivo"; i.alt = ""; i.hidden = true; return i; });
   // Braço desenhado apontando para baixo; o giro leva a agulha do sulco externo ao interno.
   const s = svg("svg", { id: "vn-braco", viewBox: "0 0 100 100" }, mesa);
   svg("circle", { cx: 88, cy: 16, r: 7.5, fill: "#1b1b1b", stroke: "#555", "stroke-width": .6 }, s);
@@ -710,7 +732,7 @@ function vinil() {
     mao = null; vn.classList.remove("mao");
     if (m.tipo === "virar") {
       if (m.mexeu) { engolir = true; setTimeout(() => { engolir = false; }, 50); }
-      if (Math.abs(graus) > 50) window.djVinil.virar(); else girarAte(0).then(() => { vn.classList.remove("vira"); pintar(); });
+      if (Math.abs(graus) > 50) { window.djPonte?.pedir("feito", "virada"); window.djVinil.virar(); } else girarAte(0).then(() => { vn.classList.remove("vira"); pintar(); });
       return;
     }
     if (m.tipo === "disco") window.djSom?.soltar();
@@ -736,14 +758,20 @@ function vinil() {
     const s = { nome: m?.title, quem: m?.artist, capa: m?.artwork?.at(-1)?.src || "", parado: document.querySelector("video")?.paused !== false, t: Math.floor(mp()?.getCurrentTime?.() || 0), d, cor: corAtual };
     const j = JSON.stringify(s); if (j !== enviado) { enviado = j; window.ipcRenderer?.send("dj:estado", s); }
   };
+  // prêmios das conquistas: cor do disco e até 3 adesivos na madeira
+  const enfeitar = () => {
+    vn.toggleAttribute("data-cor", !!A.v.disco.css); vn.style.setProperty("--vinil", A.v.disco.css || "");
+    adesivos.forEach((i, n) => { const img = A.v.adesivos[n]?.img || ""; i.hidden = !img.startsWith("data:image/svg+xml,"); if (!i.hidden && i.src !== img) i.src = img; });
+  };
   const aoAjustar = (k) => {
+    if (k.includes("disco") || k.includes("adesivos")) enfeitar();
     if (k.includes("mini")) { enviado = ""; avisarMini(); window.ipcRenderer?.send("dj:mini", A.v.mini); }
     if (k.includes("cor")) aplicarCor();
     if (k.includes("giro")) vn.style.setProperty("--giro", A.v.giro + "s");
     pintar();
   };
   addEventListener("dj-ajuste", (e) => aoAjustar(e.detail));
-  aoAjustar(["mini", "cor", "giro"]);
+  aoAjustar(["mini", "cor", "giro", "disco"]);
 
   requestAnimationFrame(animar);
   setInterval(pintar, 250);

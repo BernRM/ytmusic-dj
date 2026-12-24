@@ -1,8 +1,8 @@
 """Teste do motor com um player de mentira: marcos, rádio e leitura ao mesmo tempo que escrita."""
 import datetime as dt, threading, time
-import estante, momento, painel, partida
+import conquistas, estante, momento, painel, partida
 painel.motor.gosto.arq=None
-painel.motor.partida=partida.Partida()  # não mexe nos seus dados
+painel.motor.partida=partida.Partida();painel.motor.conquistas=conquistas.Conquistas()  # não mexe nos seus dados
 M=painel.motor
 class Pear:
     log=[]
@@ -48,5 +48,9 @@ M.aprender({**a,"videoId":"z2","title":"outra"},z)
 assert M.marco["texto"]=="Sandinista ganhou vinil colorido na sua estante",M.marco
 M.pear.buscar=lambda a,t:"abc";d=M.ver_estante();assert d["discos"][0]["vezes"]==6
 M.cmd_disco(d["discos"][0]["id"]);assert M.st["dj"] and M.fala.startswith("Sandinista, direto")
+# conquistas: a página avisa, o motor conta
+for _ in range(5): assert M.imediato("feito","virada")
+assert M.resumo()["conquistas"]==["Mão de DJ"] and not M.imediato("feito","ouro")
+assert len(M.ver_estante()["conquistas"])==len(conquistas.LISTA)
 assert M.resumo()["partida"]=={"n":0,"texto":""}
 print("painel ok")

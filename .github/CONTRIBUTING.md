@@ -21,6 +21,7 @@ Tudo dentro de `app`, menos o `instalar.ps1`.
 | `dj.py`, `painel.py`, `painel.html` | Motor e painel do DJ |
 | `partida.py`, `jogos.py` | O que acontece no jogo |
 | `estante.py`, `estante.html` | Estante |
+| `conquistas.py` | Conquistas, adesivos e cores de disco |
 | `momento.py` | Som do horário e marcos |
 | `retro.py`, `retro.html` | Retrospectiva |
 | `spotify.css` | Cores do app |
@@ -32,7 +33,7 @@ Cada parte testa a si mesma, sem tocar nos seus dados:
 
 ```powershell
 $py = ".venv\Scripts\python.exe"
-foreach ($t in "dj", "retro", "momento", "partida", "estante", "jogos", "teste_painel") { & $py -X utf8 "app\$t.py" }
+foreach ($t in "dj", "retro", "momento", "partida", "estante", "conquistas", "jogos", "teste_painel") { & $py -X utf8 "app\$t.py" }
 & $py -X utf8 app\configurar.py --teste
 & $py -X utf8 app\atualizar.py --teste
 ```

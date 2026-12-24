@@ -67,6 +67,12 @@ Cada álbum que você ouve ganha um lugar. Quanto mais você ouve, mais raro fic
 | <img src="docs/disco-ouro.svg" width="26" alt=""> | Disco de ouro | 25 |
 | <img src="docs/disco-raro.svg" width="26" alt=""> | Edição rara | 50 |
 
+### Conquistas
+
+São 12, como ouvir 10 discos inteiros ou vencer 5 partidas de CS2 com a mesma música. Cada uma libera um **adesivo** ou uma **cor de disco** para o seu toca-discos.
+
+<p align="center"><img src="docs/conquistas.webp" width="100%" alt="Lista de conquistas ao lado de um toca-discos com vinil holográfico e três adesivos"></p>
+
 E no fim do ano (ou do mês) sai a sua **retrospectiva**, em formato de história e com imagem para compartilhar.
 
 <p align="center"><img src="docs/retro.webp" width="88%" alt="Retrospectiva: seu 2026 em música"></p>
