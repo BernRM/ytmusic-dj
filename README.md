@@ -100,7 +100,7 @@ Seis temas prontos ou tudo na mão: cor, fundo, toca-discos, velocidade do giro,
 
 ## Instalar
 
-Você precisa de **Windows 10 ou 11**. Leva uns 5 minutos, quase tudo sozinho.
+Você precisa de **Windows 10 ou 11**. O instalador faz quase tudo sozinho.
 
 1. **Instale o Scoop**, um instalador de programas. Abra o PowerShell e cole:
 
