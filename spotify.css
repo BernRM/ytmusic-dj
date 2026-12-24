@@ -1,0 +1,68 @@
+/* Tema estilo Spotify para YouTube Music (pear-desktop) */
+html, body, ytmusic-app, ytmusic-app-layout {
+  --yt-spec-base-background: #121212 !important;
+  --yt-spec-raised-background: #1F1F1F !important;
+  --yt-spec-menu-background: #282828 !important;
+  --yt-spec-general-background-a: #121212 !important;
+  --yt-spec-general-background-b: #121212 !important;
+  --yt-spec-general-background-c: #000 !important;
+  --yt-spec-call-to-action: var(--dj-cor, #1ED760) !important;
+  --yt-spec-themed-blue: var(--dj-cor, #1ED760) !important;
+  --yt-spec-text-primary: #FFF !important;
+  --yt-spec-text-secondary: #B3B3B3 !important;
+  --ytmusic-color-white1: #FFF !important;
+  --ytmusic-text-primary: #FFF !important;
+  --ytmusic-text-secondary: #B3B3B3 !important;
+  --ytmusic-brand-background-solid: #000 !important;
+  --ytmusic-player-bar-background: #000 !important;
+  --ytmusic-nav-bar-background: #000 !important;
+  --paper-slider-active-color: var(--dj-cor, #1ED760) !important;
+  --paper-slider-knob-color: #FFF !important;
+  --paper-slider-knob-start-color: #FFF !important;
+  --ytmusic-progress-bar-color: var(--dj-cor, #1ED760) !important;
+  background: #121212 !important;
+}
+body, ytmusic-app, yt-formatted-string, .title, .subtitle, .byline {
+  font-family: "Spotify Mix", "Circular Std", "Figtree", "Segoe UI Variable Text", "Segoe UI", sans-serif !important;
+}
+
+/* topo, lateral e player pretos; miolo cinza */
+ytmusic-nav-bar, #nav-bar-background, #mini-guide-background, #guide-wrapper, tp-yt-app-drawer #contentContainer { background: #000 !important; border: 0 !important; }
+ytmusic-player-bar { background: #000 !important; border-top: 0 !important; }
+
+/* busca em pílula */
+ytmusic-search-box .search-box { background: #1F1F1F !important; border: 1px solid transparent !important; border-radius: 500px !important; }
+ytmusic-search-box .search-box:hover { background: #2A2A2A !important; }
+ytmusic-search-box[opened] .search-box { border-color: #FFF !important; }
+
+/* biblioteca */
+ytmusic-guide-entry-renderer tp-yt-paper-item { border-radius: 6px !important; }
+ytmusic-guide-entry-renderer tp-yt-paper-item:hover { background: #1F1F1F !important; }
+ytmusic-guide-entry-renderer[active] tp-yt-paper-item { background: #232323 !important; }
+
+/* chips de filtro */
+ytmusic-chip-cloud-chip-renderer a { border-radius: 500px !important; }
+
+/* cards e linhas */
+ytmusic-two-row-item-renderer { border-radius: 8px !important; }
+ytmusic-two-row-item-renderer:hover { background: #1F1F1F !important; }
+ytmusic-two-row-item-renderer .image, ytmusic-responsive-list-item-renderer .thumbnail img { border-radius: 6px !important; }
+ytmusic-responsive-list-item-renderer:hover, ytmusic-player-queue-item:hover { background: #2A2A2A !important; border-radius: 4px; }
+ytmusic-player-queue-item[selected] .song-title { color: var(--dj-cor, #1ED760) !important; }
+
+/* play/pause redondo, na cor da capa */
+ytmusic-player-bar #play-pause-button { background: var(--dj-cor, #FFF) !important; transition: background-color .8s, transform .15s !important; color: #000 !important; fill: #000 !important; border-radius: 50% !important; --iron-icon-fill-color: #000 !important; }
+ytmusic-player-bar #play-pause-button:hover { transform: scale(1.05); }
+ytmusic-player-bar .song-media-controls .image, ytmusic-player-bar img { border-radius: 4px !important; }
+
+/* rolagem */
+::-webkit-scrollbar { width: 12px !important; }
+::-webkit-scrollbar-track { background: transparent !important; }
+::-webkit-scrollbar-thumb { background: rgba(255,255,255,.3) !important; border-radius: 0; }
+::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,.5) !important; }
+
+/* progresso: a onda verde é desenhada pelo pear-dj.mjs; a bolinha acompanha a cor */
+ytmusic-player-bar #progress-bar #primaryProgress { background: var(--dj-cor, #1ED760) !important; }
+ytmusic-player-bar #progress-bar:has(.onda) #primaryProgress { background: #000 !important; }
+ytmusic-player-bar #progress-bar .slider-knob-inner { background: var(--dj-cor, #1ED760) !important; border-color: var(--dj-cor, #1ED760) !important; box-shadow: 0 0 10px color-mix(in srgb, var(--dj-cor, #1ED760) 50%, transparent) !important; transition: transform .15s !important; }
+ytmusic-player-bar #progress-bar:hover .slider-knob-inner { transform: scale(1.3) !important; }

@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DJ</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='16' fill='%231ed760'/><path d='M10 13v6M14 9v14M18 11v10M22 14v4' stroke='%23000' stroke-width='2.4' stroke-linecap='round'/></svg>">
+<style>
+*{box-sizing:border-box;margin:0}
+:root{--v:#1ed760;--p:#121212;--p2:#1f1f1f;--t2:#b3b3b3;color-scheme:dark}
+body{height:100vh;background:#000;color:#fff;font:14px/1.45 "Segoe UI Variable Text","Segoe UI",sans-serif;display:grid;grid-template:minmax(0,1fr) auto/minmax(0,1fr) 340px;gap:8px;padding:8px;overflow:hidden}
+button,input{font:inherit;color:inherit}
+button{border:0;background:none;cursor:pointer}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:2px solid #fff;outline-offset:2px}
+h2{font-size:18px;font-weight:700;margin-bottom:12px}
+section,aside{background:var(--p);border-radius:10px;overflow:auto;scrollbar-width:thin;scrollbar-color:#4d4d4d transparent}
+.elipse{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sub{color:var(--t2)}
+#palco{position:relative;isolation:isolate}
+#fundo{position:absolute;inset:0 0 auto;height:440px;z-index:-1;background-size:cover;background-position:center;filter:blur(70px) saturate(1.5);opacity:.5;-webkit-mask:linear-gradient(#000,transparent);mask:linear-gradient(#000,transparent);transition:background-image .8s}
+.dentro{padding:32px}
+.heroi{display:flex;gap:28px;align-items:center;min-height:190px}
+#orbe{flex:none;width:176px;height:176px;border-radius:50%;background:radial-gradient(circle at 32% 28%,#8dffb4,var(--v) 42%,#0a7a35 78%,#04401b);display:grid;place-items:center;box-shadow:0 18px 60px #1ed76040;transition:transform .2s}
+#orbe:not(:disabled):hover{transform:scale(1.03)}
+.barras{display:flex;gap:8px;align-items:center;height:70px}
+.barras i{width:9px;height:100%;border-radius:9px;background:#04140a;transform:scaleY(.22);transition:transform .3s}
+.on .barras i{animation:b 1.5s ease-in-out infinite alternate}
+.fala .barras i{animation-duration:.36s}
+.barras i:nth-child(2){animation-delay:-.5s!important}.barras i:nth-child(3){animation-delay:-.9s!important}.barras i:nth-child(4){animation-delay:-.2s!important}.barras i:nth-child(5){animation-delay:-.7s!important}
+@keyframes b{from{transform:scaleY(.2)}to{transform:scaleY(.95)}}
+#titulo{font-size:clamp(30px,4.4vw,52px);line-height:1.05;font-weight:800;letter-spacing:-.03em}
+#texto{font-size:17px;margin-top:12px;max-width:46ch;min-height:50px;color:#e8e8e8}
+.linha{display:flex;gap:8px;flex-wrap:wrap}
+.chip{background:#ffffff1a;border-radius:99px;padding:8px 16px;font-weight:600;transition:background .15s}
+.chip:not(:disabled):hover{background:#ffffff30}
+.chip.sel{background:#fff;color:#000}
+form{display:flex;gap:8px;margin:28px 0 32px}
+#pedido{flex:1;min-width:0;background:#242424;border:1px solid transparent;border-radius:99px;padding:12px 20px}
+#pedido:hover{background:#2a2a2a}
+.verde{background:var(--v);color:#000;font-weight:700;border-radius:99px;padding:0 26px}
+.verde:not(:disabled):hover{background:#3be477}
+#mixes{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.mix{height:112px;border-radius:8px;padding:14px;text-align:left;font-size:17px;line-height:1.15;font-weight:800;display:flex;flex-direction:column;justify-content:space-between;overflow:hidden;overflow-wrap:anywhere;transition:filter .15s}
+.mix small{font-size:12px;font-weight:600;opacity:.85}
+.mix:not(:disabled):hover{filter:brightness(1.15)}
+aside{padding:20px}
+.item{display:flex;gap:12px;align-items:center;padding:7px;border-radius:6px}
+.item img{width:44px;height:44px;border-radius:4px;object-fit:cover;background:#282828;flex:none}
+.item div{min-width:0}
+.item.agora{background:var(--p2)}.item.agora b{color:var(--v)}
+.item b{font-weight:600;display:block}
+#nv{width:96px;accent-color:var(--v)}
+.vazio{padding:4px 0 8px}
+.topo{display:flex;justify-content:space-between;align-items:center;margin:28px 0 12px}.topo h2{margin:0}
+.abas button{padding:4px 10px;border-radius:99px;color:var(--t2);font-weight:600}.abas .sel{background:var(--p2);color:#fff}
+ol{list-style:none;padding:0}
+ol li{display:grid;grid-template-columns:20px minmax(0,1fr) auto;gap:8px;padding:5px 0}
+ol span:first-child{color:var(--t2)}
+footer{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) minmax(260px,1.3fr) minmax(0,1fr);align-items:center;gap:20px;padding:8px 10px 6px}
+#capa{width:56px;height:56px;border-radius:5px;object-fit:cover;background:#282828;flex:none}
+.tocando{display:flex;gap:14px;align-items:center;min-width:0}.tocando>div{min-width:0}
+.ctl{display:flex;justify-content:center;align-items:center;gap:18px}
+.ctl svg{width:20px;height:20px;fill:currentColor;display:block}
+.ctl button{color:var(--t2);padding:6px}.ctl button:hover{color:#fff}
+#play{background:#fff;color:#000;border-radius:50%;padding:9px}#play:hover{color:#000;transform:scale(1.05)}
+.tempo{display:grid;grid-template-columns:36px 1fr 36px;gap:8px;align-items:center;font-size:12px;color:var(--t2);font-variant-numeric:tabular-nums;margin-top:4px}
+.trilho{height:4px;border-radius:4px;background:#4d4d4d;overflow:hidden}
+#prog{height:100%;width:100%;background:var(--v);transform-origin:left;transform:scaleX(0);transition:transform .7s linear}
+.voz{display:flex;justify-content:flex-end;align-items:center;gap:12px}
+.voz input{width:96px;accent-color:var(--v)}
+#aviso{position:fixed;bottom:104px;left:50%;transform:translateX(-50%);background:#fff;color:#000;font-weight:600;border-radius:8px;padding:10px 18px;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90vw}
+#aviso.v{opacity:1}
+.emb{grid-template-rows:minmax(0,1fr);padding:0 8px 8px 0}.emb footer{display:none}.emb #vozes{display:flex}
+#vozes{display:none;align-items:center;gap:12px;margin-top:12px}#vozes input{width:110px;accent-color:var(--v)}
+@media(max-width:860px){body{grid-template-columns:minmax(0,1fr)}aside{display:none}.dentro{padding:20px}.heroi{gap:18px}#orbe{width:120px;height:120px}.barras{height:46px}footer{grid-template-columns:1fr 1.2fr}.voz{display:none}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+<section id="palco"><div id="fundo"></div><div class="dentro">
+  <div class="heroi">
+    <button id="orbe" aria-label="Ligar o DJ"><span class="barras"><i></i><i></i><i></i><i></i><i></i></span></button>
+    <div><h1 id="titulo">Seu DJ</h1><p id="texto" aria-live="polite"></p></div>
+  </div>
+  <div class="linha" style="margin-top:24px" id="climas">
+    <button class="chip" data-c="mes">Favoritas do mês</button><button class="chip" data-c="novas">Novidades</button>
+    <button class="chip" data-c="antigas">Esquecidas</button><button class="chip" data-c="artista">Foco num artista</button>
+    <button class="chip" id="parar" hidden>Desligar DJ</button>
+  </div>
+  <div id="vozes"></div>
+  <form id="f"><input id="pedido" maxlength="80" placeholder="Peça um artista ou um clima: Laufey, bossa nova, treino, anos 80" aria-label="Pedido para o DJ"><button class="verde">Pedir</button></form>
+  <h2>Feito para você</h2><div id="mixes"></div>
+</div></section>
+<aside><h2>No bloco</h2><div id="bloco"></div>
+  <h2 style="margin-top:28px">Modo jogo</h2>
+  <div class="linha" style="align-items:center"><button class="chip" id="mj"></button><input id="nv" type="range" min="5" max="100" aria-label="Volume da música durante o jogo"><span id="nvt" class="sub"></span></div>
+  <p class="sub" id="je" style="margin-top:8px"></p>
+  <h2 style="margin-top:28px">Aprendendo com você</h2><p class="sub" id="ap"></p><button class="chip" id="zerar" style="margin-top:10px" hidden>Zerar</button>
+  <div class="topo"><h2>Mais ouvidos</h2><div class="abas"><button data-r="mes" class="sel">Mês</button><button data-r="ano">Ano</button></div></div>
+  <ol id="ra"></ol><h2 style="margin-top:18px;font-size:15px">Músicas</h2><ol id="rf"></ol></aside>
+<footer>
+  <div class="tocando"><img id="capa" alt=""><div><b id="mt" class="elipse" style="display:block"></b><div id="ma" class="sub elipse"></div></div></div>
+  <div><div class="ctl">
+    <button data-i="like" aria-label="Curtir"><svg viewBox="0 0 24 24"><path d="M12 21 3.6 12.7a5.4 5.4 0 0 1 7.6-7.6l.8.8.8-.8a5.4 5.4 0 0 1 7.6 7.6z"/></svg></button>
+    <button data-i="prev" aria-label="Anterior"><svg viewBox="0 0 24 24"><path d="M5 4h3v7l11-7v16L8 13v7H5z"/></svg></button>
+    <button data-i="play" id="play" aria-label="Tocar ou pausar"><svg viewBox="0 0 24 24"><path id="pp" d="M7 4l14 8-14 8z"/></svg></button>
+    <button data-i="next" aria-label="Próxima"><svg viewBox="0 0 24 24"><path d="M19 4h-3v7L5 4v16l11-7v7h3z"/></svg></button></div>
+    <div class="tempo"><span id="t1" style="text-align:right">0:00</span><div class="trilho"><div id="prog"></div></div><span id="t2">0:00</span></div></div>
+  <div class="voz"><button class="chip" id="voz" aria-pressed="true">Voz ligada</button><input id="vv" type="range" min="10" max="100" value="60" aria-label="Volume da voz"></div>
+</footer>
+<div id="aviso" role="status"></div>
+<script>
+const $=i=>document.getElementById(i),K=new URLSearchParams(location.search).get("k");let S={},aba="mes",ult={};
+const cores=["#e13300","#1e3264","#8d67ab","#148a08","#af2896","#0d73ec"];
+const avisar=t=>{$("aviso").textContent=t;$("aviso").classList.add("v");clearTimeout(avisar.t);avisar.t=setTimeout(()=>$("aviso").classList.remove("v"),4000)};
+const mandar=(cmd,arg=null)=>fetch("/cmd",{method:"POST",headers:{"X-Chave":K},body:JSON.stringify({cmd,arg})}).then(r=>{if(!r.ok)avisar("O YT Music não respondeu.")}).catch(()=>avisar("O DJ foi encerrado. Abra de novo pelo atalho."));
+const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+const mudou=(k,v)=>{const j=JSON.stringify(v);if(ult[k]===j)return false;ult[k]=j;return true};
+const mm=s=>Math.floor((s||0)/60)+":"+String(Math.floor((s||0)%60)).padStart(2,"0");
+const https=u=>{try{return new URL(u).protocol==="https:"?new URL(u).href:""}catch{return""}};
+const nomes={mes:"Favoritas do mês",novas:"Novidades",antigas:"Esquecidas",artista:"Foco num artista",pedido:"Seu pedido",descobertas:"Descobertas"};
+function lista(ol,itens){ol.replaceChildren(...itens.map(([a,b],i)=>{const l=el("li");l.append(el("span","",i+1),el("span","elipse",a),el("span","sub",b));return l}))}
+function retro(){const r=S.retro?.[aba];if(!r)return;lista($("ra"),r.artistas.map(([a,n])=>[a,n+"x"]));lista($("rf"),r.faixas.map(([a,t])=>[t+" · "+a,""]))}
+function pintar(){
+  const m=S.musica||{},oc=!!S.ocupado;
+  $("orbe").className=S.falando?"on fala":S.dj&&!m.isPaused?"on":"";$("orbe").disabled=oc;$("orbe").setAttribute("aria-label",S.dj?"Trocar o clima":"Ligar o DJ");
+  $("titulo").textContent=S.dj?(nomes[S.clima]||"Seu DJ"):"Seu DJ";
+  $("texto").textContent=S.erro||S.ocupado||(S.dj?S.fala:"Toque no círculo e eu escolho com base no que você ouve.");
+  document.querySelectorAll("#climas .chip,.mix,form button").forEach(b=>b.disabled=oc);
+  document.querySelectorAll("[data-c]").forEach(b=>b.classList.toggle("sel",S.dj&&b.dataset.c===S.clima));
+  $("parar").hidden=!S.dj;
+  if(mudou("mix",S.mixes)){$("mixes").replaceChildren(...[["Descobertas da semana","25 novidades",()=>mandar("descobertas")],...S.mixes.map(a=>["Mix "+a,"e parecidos",()=>mandar("pedir",a)])].map(([t,s,f],i)=>{const b=el("button","mix",t);b.style.background=i?cores[i%cores.length]:"linear-gradient(135deg,#1ed760,#0b5c8a)";b.append(el("small","",s));b.onclick=f;return b}))}
+  if(mudou("bloco",[S.bloco,m.videoId])){$("bloco").replaceChildren(...(S.bloco?.length?S.bloco.map(x=>{const d=el("div","item"+(x.id===m.videoId?" agora":"")),i=el("img"),c=el("div");i.alt="";i.src="https://i.ytimg.com/vi/"+encodeURIComponent(x.id)+"/mqdefault.jpg";c.append(el("b","elipse",x.t),el("div","sub elipse",x.a));d.append(i,c);return d}):[el("p","sub vazio","As próximas do DJ aparecem aqui.")]))}
+  if(mudou("retro",S.retro))retro();
+  $("mj").textContent=S.modojogo?"Ligado":"Desligado";$("mj").classList.toggle("sel",S.modojogo);
+  if(document.activeElement!==$("nv")){$("nv").value=S.nivel;$("nvt").textContent=S.nivel+"%"}
+  $("je").textContent=S.jogo||"A música abaixa no CS2, LoL, Valorant e Deadlock.";
+  const g=S.gosto||{},c=g.curte||[],v=g.evita||[];$("zerar").hidden=!(c.length||v.length);
+  $("ap").textContent=c.length||v.length?[c.length&&"Mais: "+c.join(", ")+".",v.length&&"Menos: "+v.join(", ")+"."].filter(Boolean).join(" "):"Pule, curta ou ouça até o fim, e o DJ vai se ajustando.";
+  $("mt").textContent=m.title||"Nada tocando";$("ma").textContent=m.artist||"";
+  if(mudou("capa",m.imageSrc)){const u=https(m.imageSrc);u?$("capa").src=u:$("capa").removeAttribute("src");$("fundo").style.backgroundImage=u?`url("${u}")`:"linear-gradient(#1ed760,#0b5c8a)"}
+  $("pp").setAttribute("d",m.isPaused===false?"M6 4h4v16H6zM14 4h4v16h-4z":"M7 4l14 8-14 8z");
+  $("t1").textContent=mm(m.elapsedSeconds);$("t2").textContent=mm(m.songDuration);$("prog").style.transform=`scaleX(${m.songDuration?Math.min(1,m.elapsedSeconds/m.songDuration):0})`;
+  $("voz").textContent=S.voz?"Voz ligada":"Voz desligada";$("voz").setAttribute("aria-pressed",S.voz);
+  if(document.activeElement!==$("vv"))$("vv").value=S.volvoz;
+}
+$("orbe").onclick=()=>mandar("clima");$("parar").onclick=()=>mandar("parar");$("voz").onclick=()=>mandar("voz",!S.voz);$("vv").onchange=e=>{mandar("volvoz",+e.target.value);e.target.blur()};
+$("mj").onclick=()=>mandar("modojogo",!S.modojogo);$("nv").oninput=e=>$("nvt").textContent=e.target.value+"%";$("nv").onchange=e=>{mandar("nivel",+e.target.value);e.target.blur()};$("zerar").onclick=()=>mandar("zerar");
+document.querySelectorAll("[data-c]").forEach(b=>b.onclick=()=>mandar("clima",b.dataset.c));
+document.querySelectorAll("[data-i]").forEach(b=>b.onclick=()=>{mandar(b.dataset.i);if(b.dataset.i==="like")avisar("Curtida enviada.")});
+document.querySelectorAll("[data-r]").forEach(b=>b.onclick=()=>{aba=b.dataset.r;document.querySelectorAll("[data-r]").forEach(x=>x.classList.toggle("sel",x===b));retro()});
+$("f").onsubmit=e=>{e.preventDefault();const t=$("pedido").value.trim();if(t&&!S.ocupado){mandar("pedir",t);$("pedido").value=""}};
+if(new URLSearchParams(location.search).has("app")){document.body.classList.add("emb");$("vozes").append($("voz"),$("vv"))}
+const es=new EventSource("/estado?k="+encodeURIComponent(K));es.onmessage=e=>{S=JSON.parse(e.data);pintar()};es.onerror=()=>{$("texto").textContent="O DJ foi encerrado. Abra de novo pelo atalho."};
+</script>
+</html>

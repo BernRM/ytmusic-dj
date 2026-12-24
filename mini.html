@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src https: data:">
+<title>Mini player</title>
+<style>
+  :root{--cor:#1ed760}
+  *{box-sizing:border-box}
+  body{margin:0;height:100vh;overflow:hidden;background:#161616;color:#fff;font:14px/1.3 "Segoe UI Variable Text","Segoe UI",sans-serif;user-select:none;-webkit-app-region:drag;
+    display:grid;grid-template-columns:64px minmax(0,1fr) auto;align-items:center;gap:12px;padding:0 30px 0 12px}
+  button{-webkit-app-region:no-drag;border:0;background:none;color:inherit;padding:0;cursor:pointer;display:grid;place-items:center}
+  svg{fill:currentColor;display:block}
+  #disco{width:64px;height:64px;border-radius:50%;background:repeating-radial-gradient(circle,#070707 0 1.5px,#222 1.5px 3px);box-shadow:0 0 0 1px #3a3a3a,0 4px 12px #0009}
+  /* 20 quadros por segundo: num disco desse tamanho parece contínuo e gasta bem menos */
+  #capa{width:34px;height:34px;border-radius:50%;background:#333 center/cover;animation:gira 8s steps(160) infinite;display:grid;place-items:center}
+  #capa::after{content:"";width:4px;height:4px;border-radius:50%;background:#ddd;box-shadow:0 0 0 1px #0008}
+  .parado #capa{animation-play-state:paused}
+  @keyframes gira{to{transform:rotate(1turn)}}
+  #nome,#quem{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #nome{font-weight:650}#quem{font-size:12.5px;color:#b3b3b3;margin-top:1px}
+  #botoes{display:flex;align-items:center;gap:2px}
+  #botoes button{width:32px;height:32px;border-radius:50%;color:#d0d0d0}#botoes button:hover{color:#fff;background:#ffffff14}
+  #botoes #tocar{width:36px;height:36px;background:var(--cor);color:#111;margin:0 2px}#botoes #tocar:hover{background:var(--cor);color:#000;filter:brightness(1.12)}
+  #fechar{position:absolute;right:5px;top:5px;width:22px;height:22px;border-radius:50%;color:#8a8a8a}#fechar:hover{color:#fff;background:#ffffff1f}
+  #fechar svg{stroke:currentColor;stroke-width:1.6;stroke-linecap:round}
+  #trilho{position:absolute;left:0;right:0;bottom:0;height:3px;background:#ffffff1a}
+  #feito{height:100%;background:var(--cor);transform-origin:left;transform:scaleX(0)}
+  @media(prefers-reduced-motion:reduce){#capa{animation:none}}
+</style>
+<body class="parado">
+<button id="disco" title="Abrir o YT Music" aria-label="Abrir o YT Music"><span id="capa"></span></button>
+<div><div id="nome">Nada tocando</div><div id="quem"></div></div>
+<div id="botoes">
+  <button data-c="anterior" aria-label="Anterior"><svg width="16" viewBox="0 0 24 24"><path d="M5 4h3v7l11-7v16L8 13v7H5z"/></svg></button>
+  <button id="tocar" data-c="tocar" aria-label="Tocar ou pausar"><svg width="18" viewBox="0 0 24 24"><path/></svg></button>
+  <button data-c="proxima" aria-label="Próxima"><svg width="16" viewBox="0 0 24 24"><path d="M19 4h-3v7L5 4v16l11-7v7h3z"/></svg></button>
+</div>
+<button id="fechar" data-c="fechar" aria-label="Fechar o mini player"><svg width="10" viewBox="0 0 10 10"><path d="M1 1l8 8M9 1L1 9"/></svg></button>
+<div id="trilho"><div id="feito"></div></div>
+<script>
+  const q = (s) => document.querySelector(s);
+  document.querySelectorAll("[data-c]").forEach((b) => { b.onclick = () => mini.comando(b.dataset.c); });
+  q("#disco").onclick = () => mini.comando("abrir");
+  let capa = "";
+  mini.aoMudar((s) => {
+    q("#nome").textContent = s.nome || "Nada tocando"; q("#quem").textContent = s.quem || "";
+    if (s.capa !== capa) { capa = s.capa; q("#capa").style.backgroundImage = /^https:/.test(capa) ? `url(${JSON.stringify(capa)})` : ""; }
+    document.body.classList.toggle("parado", s.parado);
+    q("#tocar path").setAttribute("d", s.parado ? "M7 4l14 8-14 8z" : "M6 4h4v16H6zM14 4h4v16h-4z");
+    document.documentElement.style.setProperty("--cor", s.cor);
+    q("#feito").style.transform = `scaleX(${s.d ? Math.min(1, s.t / s.d) : 0})`;
+  });
+</script>
