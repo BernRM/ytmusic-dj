@@ -18,7 +18,7 @@ export function prepararMini(janela) {
     mini.setBounds({ x, y: noChao(x, y, antes) ? y + antes - h : y, width: L, height: h });
   };
   const naPagina = (js) => janela.isDestroyed() || janela.webContents.executeJavaScript(js, true).catch(() => {});
-  const clicar = (s) => naPagina(`document.querySelector("ytmusic-player-bar ${s}")?.click()`);
+  const clicar = (nome) => naPagina(`djBarra.clicar("${nome}")`);
   const lugar = () => {
     try {
       const { x, y: topo, h = A } = JSON.parse(readFileSync(arquivo, "utf8")), y = noChao(x, topo, h) ? topo + h - A : topo;
@@ -50,9 +50,9 @@ export function prepararMini(janela) {
   ipcMain.on("dj:estado", (e, s) => { if (e.sender === janela.webContents) { ultimo = s; medir(s.letra ? A + LETRA : A); mini?.webContents.send("estado", s); } });
   ipcMain.on("dj:comando", (e, c) => {
     if (e.sender !== mini?.webContents) return;
-    if (c === "tocar") clicar("#play-pause-button");
-    else if (c === "proxima") clicar(".next-button");
-    else if (c === "anterior") clicar(".previous-button");
+    if (c === "tocar") clicar("tocar");
+    else if (c === "proxima") clicar("proxima");
+    else if (c === "anterior") clicar("anterior");
     else if (c === "fechar") naPagina("djAjustes.mudar({ mini: false })");
     else if (c === "abrir") { if (janela.isMinimized()) janela.restore(); janela.show(); janela.focus(); }
   });

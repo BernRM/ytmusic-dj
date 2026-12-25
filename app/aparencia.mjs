@@ -178,13 +178,12 @@ export function aparencia() {
   const atualizar = () => redesenhar.forEach((f) => f());
   const medir = () => {
     const topo = document.querySelector("ytmusic-nav-bar")?.getBoundingClientRect().bottom ?? 64;
-    const b = document.querySelector("ytmusic-player-bar")?.getBoundingClientRect();
-    painel.style.top = topo + 4 + "px"; painel.style.bottom = innerHeight - (b?.height && b.top < innerHeight ? b.top : innerHeight) + 14 + "px";
+    painel.style.top = topo + 4 + "px"; painel.style.bottom = innerHeight - djBarra.topo() + 14 + "px";
   };
   const abrir = (sim) => {
     if (sim) {  // abre o player, para ver as mudanças no vinil na hora
       const p = document.querySelector("ytmusic-player");
-      if (navigator.mediaSession.metadata && p && !p.hasAttribute("player-page-open")) document.querySelector("ytmusic-player-bar .toggle-player-page-button")?.click();
+      if (navigator.mediaSession.metadata && p && !p.hasAttribute("player-page-open")) document.querySelector(".toggle-player-page-button")?.click();
       medir(); atualizar();
     }
     painel.classList.toggle("on", sim);

@@ -5,6 +5,7 @@ import { readFile, rm } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { ajustes, aparencia } from "./aparencia.mjs";
+import { barra } from "./barra.mjs";
 import { cartao } from "./cartao.mjs";
 import { cinema } from "./cinema.mjs";
 import { disco } from "./disco.mjs";
@@ -26,7 +27,7 @@ export default async function ({ window: janela }) {
 
   // pelo mainFrame, porque webContents.executeJavaScript espera a página terminar de carregar
   const rodar = async (f, ...a) => janela.webContents.mainFrame.executeJavaScript(`(${f})(${a.map((x) => JSON.stringify(x)).join()})`).catch((e) => console.error(`DJ (${f.name}):`, e));
-  const cedo = () => { rodar(ajustes); rodar(mistura); };  // cedo, para já pegar o áudio da primeira música
+  const cedo = () => { rodar(barra); rodar(ajustes); rodar(mistura); };  // cedo, para já pegar o áudio da primeira música
   const colocar = async () => {
     cedo(); rodar(ponte); rodar(disco); rodar(cinema); rodar(vinil); rodar(aparencia); rodar(cartao); rodar(kit); rodar(novidade); rodar(trecho); rodar(menu); rodar(inicio); rodar(suave);
     for (let i = 0; i < 60; i++) {
@@ -132,10 +133,10 @@ function menu() {
   const medir = () => {
     if (!aberto) return;
     const r = (s) => document.querySelector(s)?.getBoundingClientRect();
-    const barra = r("ytmusic-player-bar"), topo = r("ytmusic-nav-bar");
+    const topo = r("ytmusic-nav-bar");
     const lado = [...document.querySelectorAll(".dj-item")].map((b) => b.getBoundingClientRect()).find((x) => x.width && x.left >= 0);
     const x = lado ? lado.right + 8 : 0, y = topo?.bottom ?? 64;
-    const fim = barra?.height && barra.top < innerHeight ? barra.top : innerHeight;
+    const fim = djBarra.topo();
     Object.assign(quadro.style, { left: x + "px", top: y + "px", width: innerWidth - x + "px", height: fim - y + "px" });
   };
   const abrir = (v) => {
@@ -180,8 +181,7 @@ function menu() {
   aviso.id = "dj-aviso"; aviso.setAttribute("role", "status"); aviso.append(document.createElement("i"), avisoTexto, avisoBotao); document.body.append(aviso);
   let some = 0;
   const avisar = window.djAviso = (texto, marco = false, acao = null) => {  // acao: [nome, função]
-    const b = document.querySelector("ytmusic-player-bar")?.getBoundingClientRect();
-    aviso.style.bottom = innerHeight - (b?.height && b.top < innerHeight ? b.top : innerHeight) + 20 + "px";
+    aviso.style.bottom = innerHeight - djBarra.topo() + 20 + "px";
     avisoTexto.textContent = texto; aviso.classList.toggle("marco", marco); aviso.classList.add("on");
     avisoBotao.hidden = !acao; avisoBotao.textContent = acao?.[0] || ""; avisoBotao.onclick = (e) => { e.stopPropagation(); aviso.classList.remove("on"); acao?.[1](); };
     clearTimeout(some); some = setTimeout(() => aviso.classList.remove("on"), acao ? 14000 : marco ? 9000 : 5000);
@@ -246,14 +246,14 @@ function menu() {
       const b = it.parentElement.querySelector(".dj-nova");
       if (nova && !b) it.after(botao(it.classList.contains("mini"), "Atualizar", "M12 4v11M7 11l5 5 5-5M5 20h14", "dj-nova", false, () => window.djNovidade?.abrir())); else if (!nova) b?.remove();
     }
-    const direita = document.querySelector("ytmusic-player-bar .right-controls-buttons");
+    const direita = djBarra.el("direita");
     if (direita && !direita.querySelector("#dj-mini")) { direita.prepend(botaoRadio(), window.djTrecho.botao(desenho("M4 8V6h11l-3-3M20 16v2H9l3 3M7 9v6M17 9v6M10 12h4")), botaoMini()); marcar(); pintarRadio(); }
     medir();
   }, { timeout: 500 }), 500);
   addEventListener("resize", medir);
   // Clicar em qualquer outro lugar da navegação volta para o YT Music.
   document.addEventListener("click", (e) => {
-    if (aberto && e.target.closest?.("ytmusic-guide-entry-renderer, ytmusic-nav-bar a, ytmusic-search-box, .toggle-player-page-button, ytmusic-player-bar .thumbnail-image-wrapper, ytmusic-player-bar .content-info-wrapper")) abrir("");
+    if (aberto && e.target.closest?.("ytmusic-guide-entry-renderer, ytmusic-nav-bar a, ytmusic-search-box, .toggle-player-page-button, ytmusic-player-bar .thumbnail-image-wrapper, ytmusic-player-bar .content-info-wrapper, ytmusic-miniplayer .ytmusicTrackInfoHost")) abrir("");
   }, true);
 }
 
@@ -380,7 +380,6 @@ function vinil() {
   const novoBotao = (pai, f, id) => { const b = el("button", id, pai); b.className = "vn-b"; b.onclick = (e) => { e.stopPropagation(); f(); pintar(); }; return b; };
   const trocarEstilo = () => { const n = Object.keys(ESTILOS); A.mudar({ estilo: n[(n.indexOf(estiloDe()) + 1) % n.length] }); };
   const mp = () => document.querySelector("#movie_player");
-  const tocar = (sel) => document.querySelector("ytmusic-player-bar " + sel)?.click();
 
   // ----- barra de progresso em onda, no ritmo do som -----
   const CALMO = matchMedia("(prefers-reduced-motion:reduce)");
@@ -389,9 +388,9 @@ function vinil() {
   const onda = (pai) => { const o = el("canvas", "", pai); o.className = "onda"; o.setAttribute("aria-hidden", "true"); o.p = 0; medida.observe(o); return o; };
   let ondaBarra = null;
   const pintarBarra = () => {
-    const feito = document.querySelector("ytmusic-player-bar #progress-bar #primaryProgress");
-    if (!feito || ondaBarra?.isConnected) return;
-    ondaBarra = onda(feito.closest("#sliderContainer"));
+    const trilho = djBarra.el("trilho"), feito = trilho?.querySelector("#primaryProgress");
+    if (!trilho || ondaBarra?.isConnected) return;
+    ondaBarra = onda(trilho); if (!feito) return;
     const seguir = () => { ondaBarra.p = parseFloat(feito.style.transform.slice(7)) || 0; };  // "scaleX(0.4)", vale também durante o arraste
     new MutationObserver(seguir).observe(feito, { attributes: true, attributeFilter: ["style"] }); seguir();
   };
@@ -420,6 +419,8 @@ function vinil() {
     const alvo = !tocando || A.v.barra === "reta" ? 0 : A.v.barra === "calma" ? .45 : som ? .18 + .82 * Math.max(0, Math.min(1, (grave - picoGrave + 20) / 20)) ** 1.5 : .5;
     forca += (alvo - forca) * (1 - Math.exp(-passou / (alvo > forca ? 60 : 260)));  // sobe na batida, desce devagar
     if (!CALMO.matches) fase = (fase + passou * .0039) % (2 * Math.PI);
+    const andou = djBarra.andou();
+    if (andou !== null && ondaBarra && Math.abs(ondaBarra.p - andou) > .0003) { ondaBarra.p = andou; ondaBarra.parentElement?.style.setProperty("--andou", andou * 100 + "%"); }
     if (ondaBarra) desenharOnda(ondaBarra);
     if (aberta) { desenharOnda(ondaTela); if (tela.classList.contains("karaoke")) seguirLetra(mp()?.getCurrentTime?.() || 0); }
     if (sl.isConnected) desenhar(agora, faixas, tocando);
@@ -496,9 +497,9 @@ function vinil() {
   const info = el("div", "vt-info", tela), titulo = el("div", "vt-titulo", info), artista = el("div", "vt-artista", info), caixa = el("div", "vt-letra", info);
   const barra = el("div", "vt-barra", tela);
   const icone = (nome, d, f) => { const b = el("button", "", barra); b.className = "vt-i"; b.setAttribute("aria-label", nome); const v = svg("svg", { viewBox: "0 0 24 24" }, b); const c = svg("path", { d }, v); b.onclick = f; return c; };
-  icone("Anterior", "M5 4h3v7l11-7v16L8 13v7H5z", () => tocar(".previous-button"));
-  const iPlay = icone("Tocar ou pausar", "", () => tocar("#play-pause-button"));
-  icone("Próxima", "M19 4h-3v7L5 4v16l11-7v7h3z", () => tocar(".next-button"));
+  icone("Anterior", "M5 4h3v7l11-7v16L8 13v7H5z", () => djBarra.clicar("anterior"));
+  const iPlay = icone("Tocar ou pausar", "", () => djBarra.clicar("tocar"));
+  icone("Próxima", "M19 4h-3v7L5 4v16l11-7v7h3z", () => djBarra.clicar("proxima"));
   const trilho = el("div", "vt-trilho", barra), ondaTela = onda(trilho), busca = el("input", "", trilho);
   Object.assign(busca, { type: "range", min: 0, step: 1, value: 0 }); busca.setAttribute("aria-label", "Posição na música");
   let arrastando = false;
@@ -758,7 +759,7 @@ function vinil() {
   };
   // O YouTube tem uma camada transparente em cima da capa, então o que está debaixo do mouse é achado pela posição.
   const oQueTem = (e) => {
-    if (vn.style.display === "none" || !vn.offsetWidth || !e.target.closest?.("ytmusic-player, #vt-disco") || e.target.closest("button, #vn-botoes, ytmusic-player-bar")) return "";
+    if (vn.style.display === "none" || !vn.offsetWidth || !e.target.closest?.("ytmusic-player, #vt-disco") || e.target.closest("button, #vn-botoes, ytmusic-player-bar, ytmusic-miniplayer")) return "";
     const r = s.getBoundingClientRect(), u = 100 / r.width, x = (e.clientX - r.left) * u - 88, y = (e.clientY - r.top) * u - 16;
     const a = angulo * Math.PI / 180, lado = x * Math.cos(a) + y * Math.sin(a), longe = y * Math.cos(a) - x * Math.sin(a);  // no eixo do braço
     if (Math.abs(lado) < 4.5 && longe > -13 && longe < 52) return "braco";
@@ -1044,7 +1045,7 @@ function mistura() {
   // Ao pular, a cauda assume um instante antes do corte. Vale para o seu clique, para o DJ e para o fim da música.
   let repasse = false;
   addEventListener("click", (e) => {
-    const b = e.target.closest?.("ytmusic-player-bar .next-button");
+    const b = e.target.closest?.(djBarra.sel("proxima"));
     if (!b || repasse || emendou || !nivel) return;
     emendar(); if (!emendou) return;
     e.stopImmediatePropagation(); e.preventDefault(); nivel.gain.setTargetAtTime(0, ctx.currentTime, .004);
@@ -1065,9 +1066,9 @@ function mistura() {
     if (parado > 20 && !window.djDisco?.estado()?.esperando) calar(.2);  // você pausou no meio da transição
     if (window.djTrecho?.passou(id, t) || v.paused || !(d > 30)) return;
     preparar(id, t, d);
-    const falta = d - t, bar = document.querySelector("ytmusic-player-bar");
-    if (falta <= A.v.fim && falta > Math.min(2, A.v.fim / 2) && avancei !== id && pronto?.id === id && pronto.fim > d - 1 && bar?.getAttribute("repeat-mode") !== "ONE" && bar?.repeatMode !== "ONE") {
-      avancei = id; bar.querySelector(".next-button")?.click();
+    const falta = d - t;
+    if (falta <= A.v.fim && falta > Math.min(2, A.v.fim / 2) && avancei !== id && pronto?.id === id && pronto.fim > d - 1 && !djBarra.repeteUma()) {
+      avancei = id; djBarra.clicar("proxima");
     }
   };
   window.__mistura = { vezes: 0, faixas, estado: () => ({ nivel: nivel?.gain.value, eq: filtros?.map((f) => f.gain.value),  pronto: pronto && [pronto.id, pronto.ini, pronto.fim], ctx: ctx?.state, buf: pronto?.buf, chio: !!chio, vin: !!vin, risco, saida: filtros?.[2] }) };

@@ -16,6 +16,7 @@ Tudo dentro de `app`, menos o `instalar.ps1`.
 | `inicio.mjs` | Tela inicial |
 | `cinema.mjs` | Tema Cinema |
 | `suave.mjs` | Movimento de abrir, fechar e trocar. Tela nova deve usar as regras daqui |
+| `barra.mjs` | Acha cada peça da barra de baixo, na versão antiga e na nova do YouTube |
 | `trecho.mjs` | Repetir um trecho da música |
 | `cartao.mjs` | Cartão da letra e cartão da partida |
 | `kit.mjs` | Kit de MVP |

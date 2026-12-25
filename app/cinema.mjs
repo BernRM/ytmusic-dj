@@ -22,8 +22,9 @@ export function cinema() {
     /* só quem rola por baixo do topo precisa de vidro ali; no player nada passa por trás */
     html.cine ytmusic-app-layout:not([player-page-open]) #nav-bar-background{backdrop-filter:blur(26px);-webkit-mask:linear-gradient(#000 72%,#0000);mask:linear-gradient(#000 72%,#0000)}
     html.cine ytmusic-search-box .search-box{background:#00000040!important;border:1px solid #ffffff24!important}html.cine ytmusic-search-box .search-box:hover{background:#00000059!important}
-    html.cine ytmusic-player-bar{box-sizing:border-box!important;left:20px!important;right:20px!important;bottom:14px!important;width:auto!important;height:68px!important;padding:0 10px!important;border-radius:34px!important;
-      background:linear-gradient(#ffffff26,#ffffff12),color-mix(in srgb,var(--dj-cor,#888) 16%,#0f0f12d9)!important;box-shadow:inset 0 1px #ffffff40,inset 0 0 0 1px #ffffff1c,0 14px 40px #0006}
+    html.cine :is(ytmusic-player-bar,ytmusic-miniplayer){box-sizing:border-box!important;left:20px!important;right:20px!important;bottom:14px!important;width:auto!important;height:68px!important;padding:0 10px!important;border-radius:34px!important;
+      background:linear-gradient(#ffffff26,#ffffff12),color-mix(in srgb,var(--dj-cor,#888) 16%,#0f0f12f7)!important;box-shadow:inset 0 1px #ffffff40,inset 0 0 0 1px #ffffff1c,0 14px 40px #0006}
+    html.cine ytmusic-miniplayer .ytMusicMiniPlayerProgressBarWrapper{left:34px!important;right:34px!important;width:auto!important}
     html.cine ytmusic-player-bar #progress-bar{left:34px!important;right:34px!important;width:auto!important}
     html.cine ytmusic-player-bar #progress-bar:has(.onda) #primaryProgress{background:transparent!important}
     ${cada("html.cine", "ytmusic-guide-entry-renderer[active] tp-yt-paper-item,.dj-item.on")}{background:#ffffff24!important}${cada("html.cine", "ytmusic-guide-entry-renderer tp-yt-paper-item:hover,.dj-item:hover")}{background:#ffffff1a!important}

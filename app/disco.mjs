@@ -79,7 +79,7 @@ export function disco() {
       try {
         let id = "";
         if (!d) {
-          const m = navigator.mediaSession.metadata, run = idAlbum(document.querySelector("ytmusic-player-bar")?.currentItem?.longBylineText?.runs || []);
+          const m = navigator.mediaSession.metadata, run = idAlbum(window.djBarra.item()?.longBylineText?.runs || []);
           if (!m) return window.djAviso?.("Coloque uma música para tocar primeiro.");
           id = run?.navigationEndpoint.browseEndpoint.browseId || ""; d = { artista: m.artist.split(/, | e | & /)[0], nome: run?.text || m.album, faixa: m.title };
         }

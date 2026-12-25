@@ -12,7 +12,7 @@ export function trecho() {
     .tr-alca:focus-visible{outline:2px solid #fff;border-radius:4px}
     .tr-alca::after{content:attr(data-hora);position:absolute;left:50%;bottom:30px;translate:-50% 4px;padding:4px 9px;border-radius:99px;background:#000d;color:#fff;font:650 12px "Segoe UI Variable Text","Segoe UI",sans-serif;font-variant-numeric:tabular-nums;opacity:0;pointer-events:none;transition:opacity .15s,translate .15s}
     .tr-alca:is(:hover,:focus-visible,.puxa)::after{opacity:1;translate:-50% 0}
-    ytmusic-player-bar.tr-puxa #hover-time-info{visibility:hidden!important}
+    .tr-puxa :is(#hover-time-info,.ytMusicMiniPlayerHoverTimeInfo){visibility:hidden!important}
     #dj-trecho{border:0;background:none;color:#909090;width:40px;height:40px;padding:8px;border-radius:50%;cursor:pointer;flex:none;transition:color .15s}
     #dj-trecho:hover{color:#fff}#dj-trecho:is(.on,.meio){color:var(--dj-cor,#1ed760)}#dj-trecho svg{width:24px;height:24px;display:block}#dj-trecho:focus-visible{outline:2px solid #fff}
     #dj-trecho.meio svg{animation:tr-pisca 1s ease-in-out infinite alternate}@keyframes tr-pisca{to{opacity:.35}}
@@ -24,7 +24,7 @@ export function trecho() {
   const hora = (t) => Math.floor(t / 60) + ":" + String(Math.floor(t % 60)).padStart(2, "0");
   const dur = () => mp()?.getDuration?.() || 0, idDe = () => mp()?.getVideoData?.()?.video_id;
   const pintar = () => {
-    const casa = document.querySelector("ytmusic-player-bar #progress-bar #sliderContainer"), d = dur(), b = document.querySelector("#dj-trecho");
+    const casa = window.djBarra.el("trilho"), d = dur(), b = document.querySelector("#dj-trecho");
     if (casa && tr.parentElement !== casa) casa.append(tr);
     tr.classList.toggle("on", !!x);
     if (x && d) {
@@ -57,7 +57,7 @@ export function trecho() {
     // pela janela inteira: o YouTube toma a captura do ponteiro para ele
     h.onpointerdown = (e) => {
       e.stopPropagation(); if (e.button || !x) return;
-      puxando = true; h.classList.add("puxa"); const bar = tr.closest("ytmusic-player-bar"); bar?.classList.add("tr-puxa");
+      puxando = true; h.classList.add("puxa"); const bar = tr.closest("ytmusic-player-bar, ytmusic-miniplayer"); bar?.classList.add("tr-puxa");
       const mover = (m) => { m.stopPropagation(); if (!x) return; const r = tr.getBoundingClientRect(); por(h.dataset.k, (m.clientX - r.left) / r.width * dur()); };
       const soltar = () => {
         removeEventListener("pointermove", mover, true); for (const n of ["pointerup", "pointercancel"]) removeEventListener(n, soltar, true);

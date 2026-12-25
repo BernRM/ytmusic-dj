@@ -1,5 +1,11 @@
 # Novidades
 
+## 1.6
+
+- **Pronto para o visual novo do YouTube Music:** o YouTube está trocando a barra de baixo aos poucos. Quando chegar na sua conta, os botões, a onda, o repetir trecho, o mini player e o DJ seguem funcionando
+- **A seta continua lá:** a barra nova não tem a seta de abrir e fechar o player, então o app coloca uma
+- **Barra mais limpa no modo cinema:** o texto da página não aparece mais por trás dos botões
+
 ## 1.5
 
 - **Karaokê na tela cheia:** cada palavra se preenche na hora em que é cantada, e o resto da letra fica ao fundo

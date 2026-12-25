@@ -17,7 +17,7 @@ export function suave() {
     @keyframes dj-chega{from{opacity:0;translate:0 28px}}@keyframes dj-vai{to{opacity:0;translate:0 20px}}@keyframes dj-surge{from{opacity:0}}
 
     html[data-suave] :is(ytmusic-app-layout>#content,.dj-quadro,#ap){transition:none!important}html[data-suave] #player.ytmusic-player-page{animation:none!important}
-    html[data-suave=player] ytmusic-player{view-transition-name:dj-toca}html[data-suave=player] ytmusic-player-page[player-page-open] #side-panel{view-transition-name:dj-fila}html[data-suave=player] ytmusic-player-bar{view-transition-name:dj-barra}
+    html[data-suave=player] ytmusic-player{view-transition-name:dj-toca}html[data-suave=player] ytmusic-player-page[player-page-open] #side-panel{view-transition-name:dj-fila}html[data-suave=player] :is(ytmusic-player-bar:not(.dj-duble),ytmusic-miniplayer){view-transition-name:dj-barra}
     ::view-transition{pointer-events:none}
     ::view-transition-group(*){animation-duration:.4s;animation-timing-function:var(--dj-curva)}
     ::view-transition-old(*),::view-transition-new(*){animation-duration:.26s;animation-timing-function:ease}
@@ -54,7 +54,7 @@ export function suave() {
   addEventListener("click", (e) => {
     // a seta, o botão da miniatura e o vazio da barra de baixo; os outros botões da barra seguem normais
     const b = e.target.closest?.(".toggle-player-page-button, .player-maximize-button, .player-minimize-button")
-      || (e.target.closest?.("ytmusic-player-bar") && !e.target.closest("button, a, input, yt-icon-button, tp-yt-paper-icon-button, yt-button-shape, tp-yt-paper-slider, #progress-bar, ytmusic-like-button-renderer, ytmusic-menu-renderer, [role=button], [role=slider]") ? e.target : null);
+      || (e.target.closest?.("ytmusic-player-bar, ytmusic-miniplayer") && !e.target.closest("button, a, input, .ytMusicMiniPlayerProgressBarWrapper, .ytMusicMiniPlayerVolumePopup, yt-icon-button, tp-yt-paper-icon-button, yt-button-shape, tp-yt-paper-slider, #progress-bar, ytmusic-like-button-renderer, ytmusic-menu-renderer, [role=button], [role=slider]") ? e.target : null);
     if (!b) return;
     if (dentro) { estava = aberto(); return; }
     if (!pode()) return;
